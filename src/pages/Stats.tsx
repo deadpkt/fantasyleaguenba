@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useData } from "@/lib/league";
 import { clean, fmt } from "@/lib/format";
 import { key } from "@/lib/season";
 import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { injuryLabel } from "@/lib/injury";
+import { useMyTeam } from "@/lib/myTeam";
 import PageHeader from "@/components/layout/PageHeader";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 import Updated from "@/components/league/Updated";
 import { ownedPlayers } from "@/components/league/ThisSeason";
+import DayResults from "@/components/league/DayResults";
 
 type Cat = { id: string; label: string; short?: string; get: (p: ReturnType<typeof ownedPlayers>[number]) => number; digits?: number };
 
@@ -25,9 +26,12 @@ const CATS: Cat[] = [
 ];
 
 const show = (v: number, d = 0) => (d ? v.toFixed(d) : fmt(Math.round(v)));
+const pill = (on: boolean) => cn("whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition-colors", on ? "border-white bg-white text-black" : "border-white/10 text-muted-foreground hover:text-foreground");
 
 function Leaders() {
   const data = useData();
+  const myTid = useMyTeam();
+  const myName = data.managers.find((m) => m.tid === myTid)?.team;
   const [cat, setCat] = useState(CATS[0]);
   const [owner, setOwner] = useState<string>("all");
   const rows = useMemo(
@@ -39,17 +43,22 @@ function Leaders() {
     [data, cat, owner],
   );
   const max = Math.max(1, ...rows.map((p) => cat.get(p)));
+  const line = (p: (typeof rows)[number]) => {
+    const l = p.season_line;
+    return l ? `${l.PTS} PTS · ${l.REB} REB · ${l.AST} AST` : "";
+  };
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">მოთამაშეები</h2>
-        <select
-          value={owner}
-          onChange={(e) => setOwner(e.target.value)}
-          className="rounded-lg border border-white/10 bg-zinc-950 px-3 py-1.5 text-sm"
-          aria-label="გუნდი"
-        >
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="-mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          {CATS.map((c) => (
+            <button key={c.id} type="button" onClick={() => setCat(c)} className={pill(cat.id === c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <select value={owner} onChange={(e) => setOwner(e.target.value)} className="rounded-full border border-white/10 bg-zinc-950 px-3 py-1.5 text-sm" aria-label="გუნდი">
           <option value="all">ყველა გუნდი</option>
           {data.managers.map((m) => (
             <option key={m.tid} value={m.team}>
@@ -58,75 +67,62 @@ function Leaders() {
           ))}
         </select>
       </div>
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="inline-flex gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-          {CATS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCat(c)}
-              className={cn(
-                "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors",
-                cat.id === c.id ? "bg-white text-black" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      </div>
+
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">სტატისტიკა პირველი თამაშების შემდეგ გამოჩნდება.</p>
       ) : (
-        <Card>
-          <CardContent className="divide-y divide-white/5 p-2 sm:p-3">
-            {rows.map((p, i) => {
+        <>
+          {/* პირველი სამი */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {rows.slice(0, 3).map((p, i) => (
+              <Link key={p.pid} to={`/player/${p.pid}`} className="stat-podium flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-card p-4 transition-colors hover:border-white/20">
+                <span className="relative shrink-0">
+                  <PlayerPhoto pid={p.pid} className="h-14 w-14 rounded-full bg-muted object-cover" />
+                  <span className={cn("absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-semibold", i === 0 ? "bg-[hsl(var(--gold))] text-black" : "bg-zinc-800 text-foreground")}>{i + 1}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{p.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground tabular">{line(p)}</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <TeamAvatar name={p.owner} size={13} badge={false} />
+                    <span className="truncate">{clean(p.owner)}</span>
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-2xl font-semibold leading-none tabular">{show(cat.get(p), cat.digits)}</span>
+                  <span className="text-[10px] text-muted-foreground">{cat.short ?? cat.label}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          {/* დანარჩენი */}
+          <div className="stat-ranking divide-y divide-white/[0.05] rounded-2xl border border-white/[0.08] bg-card px-3 sm:px-4">
+            {rows.slice(3).map((p, i) => {
               const v = cat.get(p);
-              const line = p.season_line;
               return (
-                <div key={p.pid} className="flex items-center gap-3 px-1 py-2">
-                  <span className={cn("w-6 text-center font-mono text-sm", i < 3 ? "text-gold" : "text-muted-foreground")}>{i + 1}</span>
-                  <PlayerPhoto pid={p.pid} className="h-10 w-10 shrink-0 rounded-full bg-muted object-cover" />
-                  <div className="min-w-0 flex-1 space-y-0.5">
+                <Link key={p.pid} to={`/player/${p.pid}`} className={cn("flex items-center gap-3 py-2.5", myName && key(p.owner) === key(myName) && "-mx-3 bg-white/[0.04] px-3 sm:-mx-4 sm:px-4")}>
+                  <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular">{i + 4}</span>
+                  <PlayerPhoto pid={p.pid} className="h-9 w-9 shrink-0 rounded-full bg-muted object-cover" />
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5">
-                      <Link to={`/player/${p.pid}`} className="truncate text-sm font-medium hover:underline">
-                        {p.name}
-                      </Link>
-                      {p.injury && (
-                        <Badge variant="loss" className="px-1 py-0 text-[9px]">
-                          {p.injury.replace(/_/g, " ")}
-                        </Badge>
-                      )}
+                      <span className="truncate text-[13px] font-medium">{p.name}</span>
+                      {p.injury && <span className="shrink-0 rounded bg-loss/15 px-1 text-[9px] font-semibold text-loss">{injuryLabel(p.injury)}</span>}
+                      <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{line(p)}</span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-                      <span>
-                        {p.pos} · {p.pro} · {p.gp} თამ.
-                      </span>
-                      {line && (
-                        <span className="tabular">
-                          {line.PTS} PTS · {line.REB} REB · {line.AST} AST
-                          {line.STL ? ` · ${line.STL} STL` : ""}
-                          {line.BLK ? ` · ${line.BLK} BLK` : ""}
-                          {line["3PM"] ? ` · ${line["3PM"]} 3PM` : ""}
-                        </span>
-                      )}
-                    </div>
-                    <div className="h-1 overflow-hidden rounded-full bg-white/[0.05]">
-                      <div className="bar-fill h-full origin-left rounded-full bg-gradient-to-r from-orange-500 to-amber-300" style={{ width: `${(v / max) * 100}%` }} />
+                    <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div className="bar-fill h-full rounded-full bg-white/40" style={{ width: `${(v / max) * 100}%` }} />
                     </div>
                   </div>
-                  <Link to={`/team/${data.managers.find((m) => key(m.team) === key(p.owner))?.tid ?? ""}`} title={clean(p.owner)} className="hidden shrink-0 sm:block">
-                    <TeamAvatar name={p.owner} size={24} badge={false} />
-                  </Link>
-                  <div className="w-16 shrink-0 text-right">
-                    <div className="text-base font-bold tabular">{show(v, cat.digits)}</div>
-                    <div className="text-[10px] text-muted-foreground">{cat.short ?? cat.label}</div>
-                  </div>
-                </div>
+                  <span className="hidden shrink-0 sm:block" title={clean(p.owner)}>
+                    <TeamAvatar name={p.owner} size={22} badge={false} />
+                  </span>
+                  <span className="w-12 shrink-0 text-right text-[15px] font-semibold tabular">{show(v, cat.digits)}</span>
+                </Link>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </>
       )}
     </section>
   );
@@ -134,6 +130,7 @@ function Leaders() {
 
 function Teams() {
   const data = useData();
+  const myTid = useMyTeam();
   const rows = data.managers
     .map((m) => {
       const played = m.roster.filter((p) => (p.gp ?? 0) > 0);
@@ -147,67 +144,88 @@ function Teams() {
     .sort((a, b) => b.total - a.total);
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">გუნდები</h2>
-      <Card>
-        <CardContent className="overflow-x-auto p-2 sm:p-3">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-2 py-2 font-normal">გუნდი</th>
-                <th className="px-2 py-2 text-right font-normal">W-L</th>
-                <th className="px-2 py-2 text-right font-normal">სეზონის ქულა</th>
-                <th className="px-2 py-2 text-right font-normal">თამაშზე</th>
-                <th className="px-2 py-2 text-right font-normal">ეს კვირა</th>
-                <th className="px-2 py-2 text-right font-normal">დარჩა</th>
-                <th className="px-2 py-2 font-normal">საუკეთესო</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {rows.map((r) => (
-                <tr key={r.m.tid} className="transition-colors hover:bg-white/[0.03]">
-                  <td className="px-2 py-2">
-                    <Link to={`/team/${r.m.tid}`} className="flex items-center gap-2">
-                      <TeamAvatar name={r.m.team} size={24} badge={false} />
-                      <span className="truncate font-medium">{clean(r.m.team)}</span>
-                      {r.injured > 0 && <span className="text-[10px] text-loss">🩹{r.injured}</span>}
-                    </Link>
-                  </td>
-                  <td className="px-2 py-2 text-right tabular">{r.st ? `${r.st.w}-${r.st.l}` : "-"}</td>
-                  <td className="px-2 py-2 text-right font-semibold tabular">{fmt(Math.round(r.total))}</td>
-                  <td className="px-2 py-2 text-right tabular text-muted-foreground">{r.avg ? r.avg.toFixed(1) : "-"}</td>
-                  <td className="px-2 py-2 text-right tabular">{r.pj ? fmt(Math.round(r.pj.so_far)) : "-"}</td>
-                  <td className="px-2 py-2 text-right tabular text-muted-foreground">{r.pj ? r.pj.games_left : "-"}</td>
-                  <td className="px-2 py-2">
-                    {r.best && (r.best.total ?? 0) > 0 && (
-                      <span className="flex items-center gap-1.5 text-xs">
-                        <PlayerPhoto pid={r.best.pid} className="h-6 w-6 rounded-full bg-muted object-cover" />
-                        <span className="truncate">{r.best.name.split(" ").slice(-1)[0]}</span>
-                        <span className="text-muted-foreground tabular">{fmt(r.best.total ?? 0)}</span>
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
-    </section>
+    <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
+      <table className="w-full min-w-[680px] text-sm tabular">
+        <thead className="border-b border-white/[0.08]">
+          <tr className="text-[11px] text-muted-foreground [&>th]:py-2.5 [&>th]:font-medium">
+            <th className="sticky left-0 z-10 bg-card pl-3 text-left sm:pl-4">გუნდი</th>
+            <th className="px-2.5 text-right">W-L</th>
+            <th className="px-2.5 text-right text-foreground">სეზონის ქულა</th>
+            <th className="px-2.5 text-right">თამაშზე</th>
+            <th className="px-2.5 text-right">ეს კვირა</th>
+            <th className="px-2.5 text-right">დარჩა</th>
+            <th className="px-2.5 pr-4 text-left">საუკეთესო</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.m.tid} className={cn("border-b border-white/[0.05] last:border-0", r.m.tid === myTid && "[&>td]:bg-zinc-900")}>
+              <td className="sticky left-0 z-10 bg-card py-2.5 pl-3 pr-3 sm:pl-4">
+                <Link to={`/team/${r.m.tid}`} className="flex min-w-0 items-center gap-2.5 hover:underline">
+                  <TeamAvatar name={r.m.team} size={26} badge={false} />
+                  <span className="min-w-0">
+                    <span className="block max-w-[8rem] truncate font-medium sm:max-w-[13rem]">{clean(r.m.team)}</span>
+                    {r.injured > 0 && <span className="block text-[10px] text-loss">{r.injured} ტრავმით</span>}
+                  </span>
+                </Link>
+              </td>
+              <td className="px-2.5 text-right">{r.st ? `${r.st.w}-${r.st.l}` : "-"}</td>
+              <td className="px-2.5 text-right font-semibold">{fmt(Math.round(r.total))}</td>
+              <td className="px-2.5 text-right text-muted-foreground">{r.avg ? r.avg.toFixed(1) : "-"}</td>
+              <td className="px-2.5 text-right">{r.pj ? fmt(Math.round(r.pj.so_far)) : "-"}</td>
+              <td className="px-2.5 text-right text-muted-foreground">{r.pj ? r.pj.games_left : "-"}</td>
+              <td className="px-2.5 pr-4">
+                {r.best && (r.best.total ?? 0) > 0 && (
+                  <Link to={`/player/${r.best.pid}`} className="flex items-center gap-1.5 text-xs hover:underline">
+                    <PlayerPhoto pid={r.best.pid} className="h-6 w-6 rounded-full bg-muted object-cover" />
+                    <span className="truncate">{r.best.name.split(" ").slice(-1)[0]}</span>
+                    <span className="text-muted-foreground">{fmt(r.best.total ?? 0)}</span>
+                  </Link>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
+const TABS = [
+  ["day", "დღის შედეგები"],
+  ["players", "მოთამაშეები"],
+  ["teams", "გუნდები"],
+] as const;
+
 export default function Stats() {
   const data = useData();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "day";
   return (
-    <>
-      <PageHeader title={`სტატისტიკა · ${data.current.label}`} description="ამ სეზონის მოთამაშეები და გუნდები. ქულები ESPN-იდან ავტომატურად ახლდება.">
+    <div className="data-studio stats-studio pb-8">
+      <PageHeader title={`სტატისტიკა · ${data.current.label}`} description="ვინ რამდენი დაწერა ყოველ დღეს, სეზონის ლიდერები და გუნდები. ყველაფერი ESPN-იდან ახლდება.">
         <Updated at={data.updated_at} />
       </PageHeader>
-      <div className="space-y-10">
-        <Leaders />
-        <Teams />
+      <div role="tablist" className="studio-tabs mb-7 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setParams(id === "day" ? {} : { tab: id }, { replace: true })}
+            className={cn("relative whitespace-nowrap px-3 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            {label}
+            {tab === id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
+          </button>
+        ))}
       </div>
-    </>
+      <div key={tab} className="page-in">
+        {tab === "day" && <DayResults league={data} />}
+        {tab === "players" && <Leaders />}
+        {tab === "teams" && <Teams />}
+      </div>
+    </div>
   );
 }

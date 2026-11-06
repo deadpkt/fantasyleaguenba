@@ -368,6 +368,8 @@ export interface LivePlayer {
   per_game: number;
   week_left: number;
   week_games: number;
+  /** მიმდინარე თამაშის დრო: "Q3 4:12" */
+  clock?: string | null;
   /** კვირის განრიგი: დღე (scoringPeriodId) → [მეტოქე, დაწყება ISO] */
   games?: Record<string, [string | null, string | null]>;
 }
@@ -406,6 +408,38 @@ export interface PlayerCard {
   updated: string;
 }
 
+/** /api/day: ერთი დღის შედეგები */
+export interface DayPlayer {
+  pid: number;
+  name: string;
+  slot: string;
+  pro: string | null;
+  opp: string | null;
+  status: "none" | "upcoming" | "live" | "final";
+  played: boolean;
+  tip: string | null;
+  points: number;
+  line: StatLine | null;
+  injury: string | null;
+}
+
+export interface DayTeam {
+  tid: number | null;
+  name: string;
+  /** სასტარტოების ჯამი იმ დღეს */
+  total: number;
+  players: DayPlayer[];
+}
+
+export interface DayData {
+  sp: number;
+  today: number;
+  week: number;
+  done: boolean;
+  days: LiveDay[];
+  matchups: { home: DayTeam; away: DayTeam }[];
+}
+
 export interface LiveDay {
   sp: number;
   /** ამერიკული დღე (YYYY-MM-DD) */
@@ -434,6 +468,17 @@ export interface LiveTeam {
   departed?: { name: string; pid: number; points: number }[];
 }
 
+/** NBA-ის ნამდვილი თამაში (ESPN scoreboard) */
+export interface NbaGame {
+  id: string;
+  state: "pre" | "in" | "post";
+  /** "Q3 4:12" ან "ნახევარი"; მხოლოდ მიმდინარე თამაშზე */
+  clock: string | null;
+  tip: string | null;
+  home: { code: string; abbr: string; score: number };
+  away: { code: string; abbr: string; score: number };
+}
+
 export interface LiveData {
   period: number;
   today: number;
@@ -441,6 +486,7 @@ export interface LiveData {
   drafted: boolean;
   updated: string;
   days?: LiveDay[];
+  nba?: NbaGame[];
   matchups: { home: LiveTeam; away: LiveTeam }[];
 }
 

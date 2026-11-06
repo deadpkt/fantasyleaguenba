@@ -45,8 +45,8 @@ export function useTicker(): string[] {
 /** ბლოკი ახალ სტილში: სათაური + ბმული, ქვემოთ შიგთავსი */
 function Block({ icon: Icon, title, to, link, children, className }: { icon: LucideIcon; title: string; to: string; link: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5", className)}>
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <section className={cn("season-block rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5", className)}>
+      <div className="season-block-heading mb-4 flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Icon className="h-4 w-4 text-muted-foreground" /> {title}
         </h3>
@@ -60,23 +60,24 @@ function Block({ icon: Icon, title, to, link, children, className }: { icon: Luc
 }
 
 /** ამ კვირის მატჩი ტაბლოს სტილში (როგორც Live-ზე) */
-function MatchCard({ h, a, mine }: { h: string; a: string; mine?: boolean }) {
+function MatchCard({ h, a }: { h: string; a: string }) {
   const data = useData();
   const p = projectedWin(data, h, a) ?? 0.5;
+  const myTid = useMyTeam();
+  const myName = data.managers.find(m => m.tid === myTid)?.team;
   const sh = weekScore(data, h);
   const sa = weekScore(data, a);
   const row = (name: string, score: number, win: number, color: string, lead: boolean) => (
     <div className="flex items-center gap-2.5">
       <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: `hsl(var(${color}))`, opacity: lead ? 1 : 0.35 }} />
       <TeamAvatar name={name} size={28} badge={false} />
-      <span className={cn("min-w-0 flex-1 truncate text-sm", lead ? "font-semibold" : "text-muted-foreground")}>{clean(name)}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm", myName && key(name) === key(myName) ? "font-bold text-white" : "text-muted-foreground")}>{clean(name)}</span>
       <span className="w-9 text-right text-[11px] text-muted-foreground tabular">{Math.round(win * 100)}%</span>
       <span className={cn("w-14 text-right text-lg font-semibold tabular", !lead && "text-muted-foreground")}>{fmt(Math.round(score))}</span>
     </div>
   );
   return (
-    <Link to="/live" className={cn("block space-y-2 rounded-xl border p-3 transition-colors hover:border-white/20", mine ? "border-white/25 bg-white/[0.03] sm:col-span-2" : "border-white/[0.06]")}>
-      {mine && <div className="text-[10px] font-semibold text-foreground/80">შენი მატჩი</div>}
+    <Link to="/live" className={cn("home-match-card block space-y-2 rounded-xl border p-3 transition-colors hover:border-white/20", "border-white/[0.06]")}>
       {row(h, sh, p, "--red", sh >= sa)}
       {row(a, sa, 1 - p, "--blue", sa >= sh)}
       <div className="flex h-1 overflow-hidden rounded-full bg-white/10">
@@ -145,7 +146,7 @@ export default function ThisSeason() {
   const myTid = useMyTeam();
   const myName = data.managers.find((m) => m.tid === myTid)?.team;
   const isMine = (n: string) => !!myName && key(n) === key(myName);
-  const games = current.schedule.filter((g) => g.p === week).sort((x, y) => Number(isMine(y.h) || isMine(y.a)) - Number(isMine(x.h) || isMine(x.a)));
+  const games = current.schedule.filter((g) => g.p === week);
   const leaders = ownedPlayers(data)
     .sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || b.per_game - a.per_game)
     .slice(0, 6);
@@ -166,7 +167,7 @@ export default function ThisSeason() {
         <Block icon={Radio} title={`კვირა ${week}`} to="/live" link="Live" className="lg:col-span-7">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {games.map((g) => (
-              <MatchCard key={`${g.h}-${g.a}`} h={g.h} a={g.a} mine={isMine(g.h) || isMine(g.a)} />
+              <MatchCard key={`${g.h}-${g.a}`} h={g.h} a={g.a} />
             ))}
           </div>
         </Block>

@@ -77,7 +77,7 @@ function liveTeam(t: LiveTeam): LiveTeam {
 }
 
 export function normalizeLive(d: LiveData): LiveData {
-  return { ...d, today: num(d.today), days: d.days ?? [], matchups: (d.matchups ?? []).map((m) => ({ home: liveTeam(m.home), away: liveTeam(m.away) })) };
+  return { ...d, today: num(d.today), days: d.days ?? [], nba: d.nba ?? [], matchups: (d.matchups ?? []).map((m) => ({ home: liveTeam(m.home), away: liveTeam(m.away) })) };
 }
 
 /** მოთამაშის გვერდი: ძველ (ქეშირებულ) პასუხს ახალი ველები შეიძლება აკლდეს */

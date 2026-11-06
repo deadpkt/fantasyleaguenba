@@ -1,6 +1,7 @@
+import "./home.css";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Radio } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Radio, Swords, Trophy, Users } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ import { useNews } from "@/lib/useNews";
 import { ArticleCard } from "@/pages/News";
 import { TeamAvatar } from "@/components/league/team";
 import { SECTIONS } from "@/components/layout/SiteHeader";
-import ThisSeason, { HeroWeek, MyMatch, useTicker } from "@/components/league/ThisSeason";
+import ThisSeason, { HeroWeek, useTicker } from "@/components/league/ThisSeason";
 import { useMyTeam } from "@/lib/myTeam";
 import { TeamChoices } from "@/components/league/MyTeamPicker";
 import Today from "@/components/league/Today";
@@ -22,7 +23,7 @@ const QUICK_COLORS = ["var(--red)", "var(--blue)", "var(--win)", "var(--gold)", 
 /** სექციის სათაური: სათაური + აღწერა + (არასავალდებულო) ბმული */
 function SectionTitle({ title, sub, to }: { title: ReactNode; sub: string; to?: string }) {
   return (
-    <div className="flex items-end justify-between gap-3">
+    <div className="home-section-title flex items-end justify-between gap-3">
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
         <p className="text-sm text-muted-foreground">{sub}</p>
@@ -69,7 +70,7 @@ function TeamStack({ names }: { names: string[] }) {
   return (
     <Link
       to="/managers"
-      className="group/stack inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-4 transition-colors duration-300 hover:border-white/20 hover:bg-white/[0.06]"
+      className="home-team-stack group/stack inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-4 transition-colors duration-300 hover:border-white/20 hover:bg-white/[0.06]"
     >
       <div className="flex">
         {names.map((n, i) => (
@@ -106,7 +107,7 @@ function LatestNews() {
   const { nba } = news.data;
   if (!nba.length) return null;
   return (
-    <section className="space-y-4">
+    <section className="home-news space-y-4">
       <SectionTitle title="სიახლეები" sub="NBA · ESPN" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {nba.slice(0, 3).map((a) => (
@@ -122,42 +123,47 @@ export default function Home() {
   const { current } = data;
   const ticker = useTicker();
   const myTid = useMyTeam();
+  const week = data.projections?.week ?? current.week;
+  const matches = current.schedule.filter(g => g.p === week);
+  const standingsLeader = current.standings[0];
+  const hasResults = current.standings.some(t => t.w + t.l > 0);
+  const quickLinks = [
+    { to: "/live", label: "Live მატჩები", detail: `${matches.length} მატჩაფი ამ კვირაში`, icon: Radio },
+    { to: "/stats", label: "სტატისტიკა", detail: "დღის შედეგები და ლიდერები", icon: BarChart3 },
+    { to: "/analytics", label: "ანალიტიკა", detail: "პროგნოზები და შედარება", icon: Swords },
+    { to: "/recap", label: "კვირის რეპორტაჟი", detail: "შედეგები და მთავარი მომენტები", icon: CalendarDays },
+  ];
 
   return (
-    <div className="space-y-14 pb-4">
-      {/* ჰერო */}
-      <section className="grid grid-cols-1 gap-8 pt-10 md:grid-cols-[1.2fr_1fr] md:items-end md:pt-16">
-        <div className="space-y-6">
-          <div className="hero-in text-sm text-muted-foreground">Fantasy NBA · სეზონი {current.label}</div>
-          <h1
-            className="hero-title pb-1 text-[3.4rem] font-extrabold leading-[0.95] tracking-tighter sm:text-7xl md:text-8xl"
-            style={{ animationDelay: "80ms" }}
-          >
-            {clean(data.league)}
-          </h1>
-          <p className="hero-in max-w-md text-base text-muted-foreground" style={{ animationDelay: "160ms" }}>
-            ცხრილი, Live მატჩაფები, ისტორია და რეკორდები. ყველაფერი ESPN-იდან ახლდება.
-          </p>
-          <div className="hero-in flex flex-wrap items-center gap-x-6 gap-y-4" style={{ animationDelay: "240ms" }}>
-            <div className="flex gap-2">
-              <Button asChild className="rounded-full">
-                <Link to="/standings">
-                  ცხრილი <ArrowRight />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="rounded-full bg-transparent">
-                <Link to="/live">
-                  <Radio /> Live
-                </Link>
-              </Button>
-            </div>
-            <TeamStack names={current.standings.map((t) => t.name)} />
+    <div className="home-redesign space-y-10 pb-8 sm:space-y-14">
+      <section className="home-hero">
+        <div className="home-hero-copy">
+          <div className="home-kicker"><span className="home-season-dot" /> FANTASY NBA <span className="home-kicker-divider" /> {current.label}</div>
+          <h1 className="home-league-name">{clean(data.league)}</h1>
+          <div className="home-hero-meta"><span>კვირა <b>{week}</b></span><span>{data.managers.length} გუნდი</span><span>ESPN Fantasy</span></div>
+          <div className="home-hero-actions">
+            <Button asChild className="home-primary-link"><Link to="/live"><Radio className="h-4 w-4" /> Live მატჩები <ArrowUpRight className="h-4 w-4" /></Link></Button>
+            <Button asChild variant="outline" className="home-secondary-link"><Link to="/standings">სატურნირო ცხრილი <ArrowRight className="h-4 w-4" /></Link></Button>
           </div>
+          <TeamStack names={data.managers.map(t => t.team)} />
         </div>
-        <div className="hero-in" style={{ animationDelay: "200ms" }}>
-          {!current.drafted ? <Countdown draft={current.draft} drafted={current.drafted} /> : myTid != null ? <MyMatch tid={myTid} /> : <HeroWeek />}
+        <div className="home-featured">
+          <div className="home-featured-caption"><span>{current.drafted ? "მიმდინარე კვირა" : "ახალი სეზონი"}</span><span className="tabular">{current.label}</span></div>
+          {!current.drafted && current.draft?.date ? <Countdown draft={current.draft} drafted={current.drafted} /> : data.projections && Object.keys(data.projections.teams).length ? <HeroWeek /> : (
+            <div className="home-season-placeholder"><CalendarDays className="h-8 w-8 text-muted-foreground" /><h2>კვირა {week}</h2><p>{current.drafted ? "მატჩების მონაცემები მალე გამოჩნდება." : "დრაფტისთვის ვემზადებით."}</p><Link to="/managers">გუნდების ნახვა <ArrowUpRight className="h-4 w-4" /></Link></div>
+          )}
+          <Link to="/standings" className="home-table-leader">
+            <span className="home-leader-icon"><Trophy className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-[10px] text-muted-foreground">{hasResults ? "სატურნირო ცხრილის ლიდერი" : "ლიგის გუნდები"}</span><span className="block truncate text-sm font-semibold">{hasResults && standingsLeader ? clean(standingsLeader.name) : `${data.managers.length} გუნდი`}</span></span>
+            {hasResults && standingsLeader && <span className="home-record tabular">{standingsLeader.w}<span>–</span>{standingsLeader.l}</span>}
+            <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
         </div>
       </section>
+
+      <nav className="home-shortcuts" aria-label="სწრაფი გადასვლა">
+        {quickLinks.map(({to,label,detail,icon:Icon}) => <Link key={to} to={to} className="home-shortcut"><span className="home-shortcut-icon"><Icon size={19} /></span><span className="min-w-0"><span className="home-shortcut-title">{label}</span><span className="home-shortcut-detail">{detail}</span></span><ArrowUpRight className="home-shortcut-arrow" size={16} /></Link>)}
+      </nav>
 
       <div className="space-y-5">
         <LiveStrip />
@@ -166,25 +172,25 @@ export default function Home() {
 
       {/* ჯერ არ აურჩევია: მოკლე შეთავაზება */}
       {myTid == null && current.drafted && (
-        <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5">
+        <section className="home-team-picker space-y-4 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-6">
           <div>
-            <h2 className="text-base font-semibold">აირჩიე შენი გუნდი</h2>
-            <p className="text-sm text-muted-foreground">საიტი შენზე აეწყობა: შენი მატჩი პირველი, შენი გუნდი გამოყოფილი, შეტყობინებებში ფილტრი "ჩემი". შეცვლა ნებისმიერ დროს შეგიძლია ზემოთ.</p>
+            <h2 className="flex items-center gap-2 text-base font-semibold"><Users className="h-4 w-4 text-muted-foreground" /> აირჩიე შენი გუნდი</h2>
+            <p className="text-sm text-muted-foreground">მონიშნე შენი გუნდი და ადვილად იპოვე მისი შედეგები. არჩევანის შეცვლა ნებისმიერ დროს შეგიძლია.</p>
           </div>
           <TeamChoices data={data} />
         </section>
       )}
 
-      <ThisSeason />
+      <div className="home-season"><ThisSeason /></div>
 
-      <Today />
+      <div className="home-today"><Today /></div>
 
 
       <LatestNews />
 
       {/* ყველა გვერდი, ჯგუფებად */}
       <section className="space-y-4">
-        <SectionTitle title="ყველა გვერდი" sub="სწრაფი გადასვლა" />
+        <SectionTitle title="ლიგის გზამკვლევი" sub="სეზონი, გუნდები და ისტორია" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SECTIONS.filter((sec) => sec.pages[0].to !== "/").map((sec, i) => {
             const Icon = sec.icon;
@@ -193,7 +199,7 @@ export default function Home() {
               <div
                 key={sec.label}
                 className={cn(
-                  "quick group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/90 p-4 transition-colors duration-200 hover:border-white/20",
+                  "home-directory-card quick group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/90 p-4 transition-colors duration-200 hover:border-white/20",
                   sec.pages.length > 4 && "sm:col-span-2 lg:col-span-1 lg:row-span-2",
                 )}
                 style={{ ["--c" as string]: c }}

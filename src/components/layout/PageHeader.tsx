@@ -13,16 +13,16 @@ export default function PageHeader({ title, description, children }: { title: st
   const [main, badge] = title.split(" · ");
 
   return (
-    <header className="mb-8 pt-8 md:pt-12">
+    <header className="section-header mb-8 pt-8 md:pt-12">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 items-start gap-4">
           {Icon && (
-            <span className="hero-in mt-1 hidden h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] sm:grid">
+            <span className="page-heading-icon hero-in mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-card sm:h-14 sm:w-14">
               <Icon className="h-6 w-6 text-foreground/90" strokeWidth={1.75} />
             </span>
           )}
           <div className="min-w-0 space-y-2">
-            {sec && (
+            {sec && sec.label !== main && (
               <nav aria-label="გზა" className="hero-in flex items-center gap-1 text-xs text-muted-foreground">
                 <Link to={sec.pages[0].to} className="transition-colors hover:text-foreground">
                   {sec.label}
@@ -49,8 +49,8 @@ export default function PageHeader({ title, description, children }: { title: st
         </div>
         {children && <div className="hero-in shrink-0">{children}</div>}
       </div>
-      <div className="relative mt-7 h-px bg-white/[0.08]">
-        <span className="absolute left-0 top-0 h-px w-20 bg-gradient-to-r from-white/70 to-transparent" />
+      <div className="heading-rule relative mt-7 h-px">
+        <span className="absolute left-0 -top-px h-[3px] w-10 rounded-full bg-white/60" />
       </div>
     </header>
   );

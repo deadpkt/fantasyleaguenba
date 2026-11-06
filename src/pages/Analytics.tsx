@@ -5,6 +5,7 @@ import { useData } from "@/lib/league";
 import { clean, fmt } from "@/lib/format";
 import { key, projectedWin } from "@/lib/season";
 import { cn } from "@/lib/utils";
+import { useMyTeam } from "@/lib/myTeam";
 import type { Manager, RosterPlayer } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,10 +29,10 @@ const rosValue = (p: RosterPlayer) => p.per_game * p.ros_games * ros(p.injury);
 
 function Section({ icon, title, sub, children, right }: { icon: React.ReactNode; title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section className="analysis-section space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <h2 className="analysis-heading flex items-center gap-2 text-lg font-semibold">
             {icon} {title}
           </h2>
           {sub && <p className="max-w-3xl text-sm text-muted-foreground">{sub}</p>}
@@ -47,15 +48,18 @@ function Section({ icon, title, sub, children, right }: { icon: React.ReactNode;
 
 function MatchupPreview() {
   const data = useData();
+  const myTid = useMyTeam();
   const pj = data.projections;
   const managers = useMemo(() => new Map(data.managers.map((m) => [key(m.team), m])), [data.managers]);
   const week = pj?.week ?? data.current.week;
+  const myName = data.managers.find((m) => m.tid === myTid)?.team;
+  const isMine = (n: string) => !!myName && key(n) === key(myName);
   const games = data.current.schedule.filter((g) => g.p === week);
   const team = (n: string) => Object.entries(pj?.teams ?? {}).find(([k]) => key(k) === key(n))?.[1];
 
   return (
     <Section
-      icon={<Sparkles className="h-5 w-5 text-gold" />}
+      icon={<Sparkles className="h-5 w-5 text-muted-foreground" />}
       title={`კვირა ${week}: მატჩების პროგნოზი`}
       sub="ქულა ახლა, პროგნოზი კვირის ბოლოსთვის და ვინ ითამაშებს კიდევ. ითვლება მოთამაშეებით: საშუალო, ტრავმები, დარჩენილი თამაშები, 10 აქტიური სლოტი."
     >
@@ -67,19 +71,20 @@ function MatchupPreview() {
             { n: g.a, t: team(g.a), m: managers.get(key(g.a)), pr: 1 - p },
           ];
           return (
-            <Card key={`${g.h}-${g.a}`}>
-              <CardContent className="space-y-4 p-4">
+            <Card key={`${g.h}-${g.a}`} className="forecast-card">
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <div className="forecast-eyebrow">კვირის პროგნოზი <span>W{week}</span></div>
                 <div className="grid grid-cols-2 gap-3">
                   {sides.map(({ n, t, pr }, i) => (
                     <div key={n} className={cn("min-w-0", i === 1 && "text-right")}>
                       <div className={cn("flex items-center gap-2", i === 1 && "flex-row-reverse")}>
-                        <TeamAvatar name={n} size={36} />
+                        <TeamAvatar name={n} size={36} badge={false} />
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-medium">{clean(n)}</div>
+                          <div className={cn("truncate text-sm", isMine(n) ? "font-bold text-white" : "font-medium text-muted-foreground")}>{clean(n)}</div>
                           <div className="text-[11px] text-muted-foreground">{t ? `${t.games_left} თამაში დარჩა` : ""}</div>
                         </div>
                       </div>
-                      <div className={cn("mt-2 text-2xl font-bold tabular", pr >= 0.5 ? "text-foreground" : "text-muted-foreground")}>{percent(pr)}</div>
+                      <div className={cn("mt-2 text-3xl font-semibold tabular", pr >= 0.5 ? "text-foreground" : "text-muted-foreground")}>{percent(pr)}</div>
                       {t && (
                         <div className="text-xs text-muted-foreground tabular">
                           ახლა {fmt(Math.round(t.so_far))} · პროგნოზი <b className="text-foreground">{fmt(Math.round(t.final))}</b>
@@ -88,9 +93,9 @@ function MatchupPreview() {
                     </div>
                   ))}
                 </div>
-                <div className="flex h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="flex h-1 overflow-hidden rounded-full bg-white/10">
                   <div className="bg-[hsl(var(--red))] transition-all duration-700" style={{ width: `${p * 100}%` }} />
-                  <div className="w-0.5 bg-black" />
+                  <div className="w-0.5 bg-card" />
                   <div className="flex-1 bg-[hsl(var(--blue))]" />
                 </div>
                 {/* ვინ მოიტანს დარჩენილ ქულებს */}
@@ -102,7 +107,7 @@ function MatchupPreview() {
                       .slice(0, 3);
                     return (
                       <div key={n} className="space-y-1">
-                        <div className={cn("text-[10px] uppercase tracking-wider text-muted-foreground", i === 1 && "text-right")}>მთავარი დარჩენილი</div>
+                        <div className={cn("text-[11px] text-muted-foreground", i === 1 && "text-right")}>მთავარი დარჩენილი</div>
                         {top.length === 0 && <div className={cn("text-xs text-muted-foreground", i === 1 && "text-right")}>თამაშები დასრულდა</div>}
                         {top.map((x) => (
                           <div key={x.pid} className={cn("flex items-center gap-1.5 text-xs", i === 1 && "flex-row-reverse text-right")}>
@@ -137,14 +142,14 @@ function GamesLeft() {
   const max = Math.max(1, ...rows.map((r) => r.games_left));
   return (
     <Section
-      icon={<CalendarDays className="h-5 w-5 text-[hsl(var(--blue))]" />}
+      icon={<CalendarDays className="h-5 w-5 text-muted-foreground" />}
       title="ვის რამდენი თამაში დარჩა ამ კვირაში"
       sub="ითვლება მხოლოდ ის თამაშები, რომლებიც 10 აქტიურ სლოტში მოხვდება. მარჯვნივ: მოსალოდნელი ქულა კვირის ბოლომდე."
     >
       <Card>
         <CardContent className="space-y-2 p-4">
           {rows.map((r) => (
-            <div key={r.n} className="grid grid-cols-[minmax(0,180px)_1fr_auto] items-center gap-3 text-sm">
+            <div key={r.n} className="remaining-row grid grid-cols-[minmax(0,180px)_1fr_auto] items-center gap-3 text-sm">
               <span className="flex min-w-0 items-center gap-2">
                 <TeamAvatar name={r.n} size={22} badge={false} />
                 <span className="truncate">{clean(r.n)}</span>
@@ -175,7 +180,7 @@ function WaiverWatch() {
     .slice(0, 12);
   return (
     <Section
-      icon={<UserPlus className="h-5 w-5 text-win" />}
+      icon={<UserPlus className="h-5 w-5 text-muted-foreground" />}
       title="თავისუფალი აგენტები"
       sub={mode === "week" ? "ვინ მოიტანს ყველაზე მეტს ამ კვირის დარჩენილ თამაშებში." : "ვისაც ყველაზე მაღალი ქულა აქვს თამაშზე."}
       right={
@@ -199,14 +204,14 @@ function WaiverWatch() {
           </div>
           <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
             <Search className="h-4 w-4 text-muted-foreground" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ძებნა" className="w-32 bg-transparent text-sm outline-none" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="თავისუფალი აგენტის ძებნა" placeholder="ძებნა" className="w-32 bg-transparent text-sm outline-none" />
           </label>
         </div>
       }
     >
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
         {shown.map((p, i) => (
-          <Card key={p.pid}>
+          <Card key={p.pid} className="waiver-card">
             <CardContent className="flex items-center gap-3 p-3">
               <span className="w-5 text-xs text-muted-foreground">{i + 1}</span>
               <PlayerPhoto pid={p.pid} className="h-10 w-10 rounded-full border bg-muted object-cover" />
@@ -333,7 +338,7 @@ function TradeAnalyzer() {
 
   return (
     <Section
-      icon={<ArrowLeftRight className="h-5 w-5 text-[hsl(var(--blue))]" />}
+      icon={<ArrowLeftRight className="h-5 w-5 text-muted-foreground" />}
       title="ტრეიდის ანალიზი"
       sub="თითო მხარეს 3 მოთამაშემდე. ფასდება დარჩენილი სეზონის მოსალოდნელი ქულით: ქულა თამაშზე × დარჩენილი თამაშები, ტრავმის გათვალისწინებით."
     >
@@ -394,7 +399,7 @@ function TradeAnalyzer() {
 }
 
 const TABS = [
-  ["week", "ამ კვირა"],
+  ["week", "ამ კვირაში"],
   ["odds", "სეზონის შანსები"],
   ["waivers", "თავისუფალი აგენტები"],
   ["trade", "ტრეიდი"],
@@ -407,11 +412,11 @@ export default function Analytics() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.some(([id]) => id === params.get("tab")) ? (params.get("tab") as Tab) : "week";
   return (
-    <>
+    <div className="data-studio analytics-studio pb-8">
       <PageHeader title="ანალიტიკა" description="მატჩების პროგნოზი, სეზონის შანსები, თავისუფალი აგენტები და ტრეიდების შეფასება. ყველაფერი ESPN-ის მიმდინარე მონაცემებით.">
         <Updated at={data.updated_at} />
       </PageHeader>
-      <div role="tablist" className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-white/[0.08] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" className="studio-tabs mb-7 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -444,6 +449,6 @@ export default function Analytics() {
         {tab === "waivers" && <WaiverWatch />}
         {tab === "trade" && <TradeAnalyzer />}
       </div>
-    </>
+    </div>
   );
 }

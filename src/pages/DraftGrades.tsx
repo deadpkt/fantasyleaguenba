@@ -2,14 +2,13 @@ import { useMemo, useState } from "react";
 import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean, fmt } from "@/lib/format";
-import { cn, tone } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import PageHeader from "@/components/layout/PageHeader";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 
 const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C"];
-const gradeTone = (g: string) => (g.startsWith("A") ? "gold" : g.startsWith("B") ? "blue" : "red") as "gold" | "blue" | "red";
-const gradeColor = (g: string) => (g.startsWith("A") ? "text-gold" : g.startsWith("B") ? "text-[hsl(var(--blue))]" : "text-orange-400");
+const gradeColor = (g: string) => (g.startsWith("A") ? "--gold" : g.startsWith("B") ? "--blue" : "--red");
 
 /** value: + = მოთამაშე დრაფტის ადგილზე უკეთესია (Steal), − = ადრე აიყვანეს (Reach) */
 function Value({ v }: { v: number }) {
@@ -65,10 +64,10 @@ export default function DraftGrades() {
           const steal = [...r.picks].sort((a, b) => b.value - a.value)[0];
           const reach = [...r.picks].sort((a, b) => a.value - b.value)[0];
           return (
-            <Card
+            <article
               key={r.team}
-              className={cn("tone-card pass-in overflow-hidden transition-shadow duration-500", expanded && "shadow-[0_24px_60px_-28px_rgba(249,115,22,0.55)]")}
-              style={{ ...tone(gradeTone(r.grade)), animationDelay: `${idx * 60}ms` }}
+              className={cn("pass-in overflow-hidden rounded-2xl border bg-card transition-colors", expanded ? "border-white/25" : "border-white/[0.08] hover:border-white/20", expanded && "md:col-span-2")}
+              style={{ animationDelay: `${idx * 50}ms` }}
             >
               <button
                 type="button"
@@ -76,21 +75,23 @@ export default function DraftGrades() {
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : r.team)}
               >
-                <TeamAvatar name={r.team} size={44} />
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-2xl font-semibold" style={{ background: `hsl(var(${gradeColor(r.grade)}) / 0.14)`, color: `hsl(var(${gradeColor(r.grade)}))` }}>
+                  {r.grade}
+                </span>
+                <TeamAvatar name={r.team} size={30} badge={false} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{clean(r.team)}</div>
                   <div className="text-xs text-muted-foreground tabular">
                     #{r.rank} ლიგაში · {fmt(Math.round(r.total))} ქულა სეზონზე
                   </div>
                 </div>
-                <div className={cn("text-4xl font-black leading-none tracking-tight transition-transform duration-300 group-hover:scale-110", gradeColor(r.grade))}>{r.grade}</div>
                 <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-500 ease-out", expanded && "rotate-180")} />
               </button>
 
               {/* პირველი 3 პიკი — ყოველთვის ჩანს */}
               <div className="flex gap-2 px-4 pb-4 sm:px-5">
                 {r.picks.slice(0, 3).map((p) => (
-                  <div key={p.pid} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-white/[0.03] p-1.5">
+                  <div key={p.pid} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.06] p-1.5">
                     <PlayerPhoto pid={p.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" />
                     <div className="min-w-0 text-xs">
                       <div className="truncate font-medium">{p.player.split(" ").slice(-1)[0]}</div>
@@ -104,25 +105,25 @@ export default function DraftGrades() {
               <div className={cn("grid transition-[grid-template-rows,opacity] duration-500 ease-out", expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
                 <div className="min-h-0 overflow-hidden">
                   <div className="space-y-4 border-t border-white/10 px-4 py-4 sm:px-5">
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-lg bg-white/[0.04] p-2">
+                    <dl className="grid grid-cols-3">
+                      <div>
                         <div className={cn("font-semibold tabular", diff >= 0 ? "text-win" : "text-loss")}>
                           {diff >= 0 ? "+" : ""}
                           {fmt(Math.round(diff))}
                         </div>
                         <div className="text-[10px] text-muted-foreground">ლიგის საშუალოსთან</div>
                       </div>
-                      <div className="rounded-lg bg-white/[0.04] p-2">
+                      <div className="border-l border-white/[0.08] pl-3">
                         <div className="truncate font-semibold">{steal && steal.value >= 4 ? steal.player.split(" ").slice(-1)[0] : "-"}</div>
                         <div className="text-[10px] text-muted-foreground">საუკეთესო Steal</div>
                       </div>
-                      <div className="rounded-lg bg-white/[0.04] p-2">
+                      <div className="border-l border-white/[0.08] pl-3">
                         <div className="truncate font-semibold">{reach && reach.value <= -4 ? reach.player.split(" ").slice(-1)[0] : "-"}</div>
                         <div className="text-[10px] text-muted-foreground">ყველაზე დიდი Reach</div>
                       </div>
-                    </div>
+                    </dl>
 
-                    <div className="space-y-1">
+                    <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
                       {r.picks.map((p, i) => (
                         <div
                           key={p.pid}
@@ -133,7 +134,9 @@ export default function DraftGrades() {
                             R{p.round} · #{p.n}
                           </span>
                           <PlayerPhoto pid={p.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" />
-                          <span className="min-w-0 flex-1 truncate">{p.player}</span>
+                          <Link to={`/player/${p.pid}`} className="min-w-0 flex-1 truncate hover:underline">
+                            {p.player}
+                          </Link>
                           <span className="text-xs text-muted-foreground tabular">{p.projected > 0 ? fmt(p.projected) : "გუნდში აღარაა"}</span>
                           <Value v={p.value} />
                         </div>
@@ -143,7 +146,7 @@ export default function DraftGrades() {
                   </div>
                 </div>
               </div>
-            </Card>
+            </article>
           );
         })}
       </div>

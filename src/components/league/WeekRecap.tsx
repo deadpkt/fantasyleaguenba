@@ -80,7 +80,7 @@ function WeekBoard({ games }: { games: PlayedGame[] }) {
   return (
     <div className="space-y-2">
       {rows.map((r, i) => (
-        <div key={r.team} className="flex items-center gap-3">
+        <div key={r.team} className="recap-rank-row flex items-center gap-3">
           <span className="w-4 text-right text-xs text-muted-foreground tabular">{i + 1}</span>
           <TeamAvatar name={r.team} size={26} badge={false} />
           <div className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
   const live = week === liveWeek;
 
   return (
-    <div className="space-y-6">
+    <div className="recap-board space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1 rounded-full border border-white/10 bg-card p-1">
           <button type="button" aria-label="წინა კვირა" disabled={wi <= 0} onClick={() => setWk(weeks[wi - 1])} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30">
@@ -129,7 +129,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
       </div>
 
       {/* სათაური */}
-      <div key={`h${week}`} className="pass-in rounded-2xl border border-white/[0.08] bg-card p-5 sm:p-6">
+      <div key={`h${week}`} className="recap-headline pass-in rounded-2xl border border-white/[0.08] bg-card p-5 sm:p-8">
         <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
           {label} · კვირა {week}
           {live && (
@@ -138,7 +138,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
             </span>
           )}
         </div>
-        <p className="mt-2 text-lg font-semibold leading-snug sm:text-xl">{headline(games, week, live)}</p>
+        <p className="mt-4 max-w-4xl text-xl font-semibold leading-relaxed tracking-tight sm:text-2xl">{headline(games, week, live)}</p>
       </div>
 
       {/* ჯილდოები */}
@@ -146,7 +146,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
         {list.map((a) => {
           const Icon = a.icon;
           return (
-            <div key={a.label + week} className="pass-in space-y-2.5 rounded-2xl border border-white/[0.08] bg-card p-4">
+            <div key={a.label + week} className="recap-award pass-in space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full" style={{ background: `hsl(var(${a.color}) / 0.14)`, color: `hsl(var(${a.color}))` }}>
                   <Icon className="h-3.5 w-3.5" />
@@ -157,7 +157,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
                 <TeamAvatar name={a.team} size={24} badge={false} />
                 <span className="truncate text-sm font-semibold">{clean(a.team)}</span>
               </div>
-              <div className="text-2xl font-semibold tabular">{a.value}</div>
+              <div className="recap-award-value text-2xl font-semibold tabular">{a.value}</div>
               <div className="truncate text-xs text-muted-foreground">{a.sub}</div>
             </div>
           );
@@ -166,7 +166,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         {/* კვირის ტაბლო */}
-        <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5">
+        <section className="recap-scoreboard space-y-5 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-6">
           <h2 className="text-sm font-semibold">კვირის ტაბლო</h2>
           <WeekBoard games={games} />
         </section>
@@ -178,7 +178,7 @@ export function RecapBoard({ label, games: all, liveWeek }: { label: string; gam
             {games.map((g, i) => {
               const hw = g.hs > g.as;
               return (
-                <div key={i} className="space-y-1.5 rounded-2xl border border-white/[0.08] bg-card p-3.5">
+                <div key={i} className="recap-result space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4">
                   {(
                     [
                       [g.h, g.hs, hw],

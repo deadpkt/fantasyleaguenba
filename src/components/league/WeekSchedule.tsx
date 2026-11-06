@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock3, Users } from "lucide-react";
 import type { LiveData, LiveDay, LivePlayer, LiveTeam } from "@/types";
 import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useMyTeam } from "@/lib/myTeam";
 import { injuryLabel, isOut } from "@/lib/injury";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 
@@ -50,21 +51,23 @@ const playing = (t: LiveTeam, sp: number) =>
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-      <div className="min-h-0 overflow-hidden">{children}</div>
+      <div className="min-h-0 overflow-hidden" style={{ visibility: open ? "visible" : "hidden" }}>{children}</div>
     </div>
   );
 }
 
 /** ტაბლოს ხაზი: გუნდი, ვინ თამაშობს (ფოტოები) და რამდენი */
 function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer[]; lead: boolean; color: string }) {
+  const myTid = useMyTeam();
+  const mine = myTid != null && t.tid === myTid;
   const list = all.filter(counts);
   const out = all.length - list.length;
   return (
-    <div className="flex items-center gap-3">
+    <div className="planner-team flex items-center gap-3">
       <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: `hsl(var(${color}))`, opacity: lead ? 1 : 0.35 }} />
       <TeamAvatar name={t.name} size={34} badge={false} />
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-sm font-semibold", !lead && "text-muted-foreground")}>{clean(t.name)}</div>
+        <div className={cn("truncate text-sm", mine ? "font-bold text-white" : "font-medium text-muted-foreground")}>{clean(t.name)}</div>
         <div className="mt-0.5 flex h-5 items-center">
           {list.slice(0, 6).map((p, i) => (
             <span key={p.pid} className={cn("h-5 w-5 shrink-0 overflow-hidden rounded-full border border-[hsl(var(--card))] bg-muted", i > 0 && "-ml-1.5")}>
@@ -76,7 +79,7 @@ function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer
           {out > 0 && <span className="ml-2 text-[10px] font-semibold text-loss">{out} OUT</span>}
         </div>
       </div>
-      <span className={cn("shrink-0 text-2xl font-semibold tabular", !lead && "text-muted-foreground")}>{list.length}</span>
+      <span className={cn("planner-count shrink-0 text-2xl font-semibold leading-none tabular", !lead && "text-muted-foreground")}>{list.length}<small>მოთ.</small></span>
     </div>
   );
 }
@@ -84,8 +87,8 @@ function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer
 function PlayerLine({ p, sp }: { p: LivePlayer; sp: number }) {
   const [opp, tip] = plays(p, sp)!;
   return (
-    <Link to={`/player/${p.pid}`} className={cn("flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[0.04]", !counts(p) && "opacity-50")}>
-      <PlayerPhoto pid={p.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted" />
+    <Link to={`/player/${p.pid}`} className={cn("planner-player flex items-center gap-2.5 rounded-xl transition-colors hover:bg-white/[0.04]", !counts(p) && "opacity-50")}>
+      <PlayerPhoto pid={p.pid} className="h-10 w-10 shrink-0 rounded-xl bg-muted object-cover" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium">{p.name}</span>
         <span className="block text-[11px] text-muted-foreground">
@@ -104,8 +107,8 @@ function MatchRow({ away, home, sp }: { away: LiveTeam; home: LiveTeam; sp: numb
   const diff = a.filter(counts).length - h.filter(counts).length;
   const [open, setOpen] = useState(false);
   return (
-    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-card">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full space-y-2.5 p-4 text-left">
+    <div className="planner-match overflow-hidden">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full space-y-1 p-4 text-left">
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <span>{diff === 0 ? "თანაბრად თამაშობენ" : `${clean((diff > 0 ? away : home).name)}: +${Math.abs(diff)} მოთამაშე`}</span>
           <span className="flex items-center gap-1">
@@ -146,9 +149,9 @@ export function WeekPlanner({ data }: { data: LiveData }) {
   // მთელი სექციის აკეცვა: არჩევანი ამ ბრაუზერში ინახება
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(FOLD_KEY) !== "0";
+      return localStorage.getItem(FOLD_KEY) === "1";
     } catch {
-      return true;
+      return false;
     }
   });
   const toggle = () => {
@@ -163,16 +166,20 @@ export function WeekPlanner({ data }: { data: LiveData }) {
   const total = (x: number) => data.matchups.reduce((n, m) => n + playing(m.away, x).filter(counts).length + playing(m.home, x).filter(counts).length, 0);
 
   return (
-    <section className="mb-5 space-y-3">
-      <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 text-left text-sm font-semibold">
-        <CalendarDays className="h-4 w-4 text-muted-foreground" /> ვინ თამაშობს
-        <span className="ml-auto flex items-center gap-1 text-xs font-normal text-muted-foreground">
-          {open ? "დაკეცვა" : "გახსნა"}
-          <ChevronDown className={cn("h-4 w-4 transition-transform duration-300", open && "rotate-180")} />
+    <section className="planner-shell mb-5" aria-label="ვინ თამაშობს">
+      <button type="button" onClick={toggle} aria-expanded={open} className="planner-header flex w-full items-center gap-3 text-left">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.03]"><CalendarDays className="h-5 w-5 text-foreground/80" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-medium tracking-widest text-muted-foreground">კვირის განრიგი</span>
+          <span className="mt-1 block text-lg font-bold tracking-tight sm:text-xl">ვინ თამაშობს</span>
+          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">აირჩიე დღე და შეადარე გუნდების შემადგენლობები</span>
+        </span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03]">
+          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
         </span>
       </button>
       <Fold open={open}>
-        <div className="space-y-3">
+        <div className="planner-body space-y-5">
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {days.map((d) => {
               const on = sp === d.sp;
@@ -181,14 +188,15 @@ export function WeekPlanner({ data }: { data: LiveData }) {
                   key={d.sp}
                   type="button"
                   onClick={() => setSp(d.sp)}
+                  aria-pressed={on}
                   className={cn(
-                    "flex w-[4.5rem] shrink-0 flex-col items-center rounded-xl border py-2 transition-colors",
+                    "planner-day flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border py-3 transition-colors",
                     on ? "border-white bg-white text-black" : "border-white/[0.08] bg-card hover:border-white/20",
                   )}
                 >
                   <span className={cn("text-[11px]", on ? "font-semibold" : "text-muted-foreground")}>{dayName(days, d).split(" ")[0]}</span>
-                  <span className="text-lg font-semibold leading-tight tabular">{dayOf(d)?.getUTCDate() ?? ""}</span>
-                  <span className={cn("text-[10px] tabular", on ? "text-black/60" : "text-muted-foreground")}>{total(d.sp)} მოთ.</span>
+                  <span className="text-2xl font-bold leading-tight tabular">{dayOf(d)?.getUTCDate() ?? ""}</span>
+                  <span className={cn("text-[10px] tabular", on ? "text-black/60" : "text-muted-foreground")}><Users className="mr-1 inline h-2.5 w-2.5" />{total(d.sp)} მოთ.</span>
                 </button>
               );
             })}
@@ -198,7 +206,7 @@ export function WeekPlanner({ data }: { data: LiveData }) {
               <MatchRow key={`${i}-${sp}`} away={m.away} home={m.home} sp={sp} />
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground">დრო თბილისით. IR-ზე მყოფი და ტრავმით OUT მოთამაშეები არ ითვლება.</p>
+          <p className="flex items-start gap-2 border-t border-white/[0.06] pt-4 text-[11px] leading-relaxed text-muted-foreground"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />დრო თბილისით. IR-ზე მყოფი და ტრავმით OUT მოთამაშეები არ ითვლება.</p>
         </div>
       </Fold>
     </section>

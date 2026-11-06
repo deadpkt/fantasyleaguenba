@@ -44,7 +44,7 @@ function Chance({ label, value, kind }: { label: string; value: number; kind: "p
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-700",
-            kind === "title" ? "bg-amber-400" : kind === "final" ? "bg-[hsl(var(--blue))]" : "bg-win",
+            kind === "title" ? "bg-[hsl(var(--gold))]" : kind === "final" ? "bg-[hsl(var(--blue))]" : "bg-win",
           )}
           style={{ width: `${Math.max(value * 100, value > 0 ? 1 : 0)}%` }}
         />
@@ -78,7 +78,7 @@ export default function SeasonOdds() {
       <Card className="mb-5">
         <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
-            <Dices className="h-4 w-4 text-orange-300" /> 6 000 სიმულაცია
+            <Dices className="h-4 w-4" /> 6 000 სიმულაცია
           </span>
           <span className="flex items-center gap-2">
             <Medal className="h-4 w-4 text-win" /> პლეი-ოფში გადის {playoffTeams} გუნდი
@@ -96,7 +96,7 @@ export default function SeasonOdds() {
               <Card className="tone-card lift h-full" style={tone(index === 0 ? "gold" : index < playoffTeams ? "blue" : "red")}>
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-lg font-bold tabular">{index + 1}</div>
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-lg font-semibold tabular">{index + 1}</div>
                     <TeamAvatar name={row.name} size={42} />
                     <div className="min-w-0 flex-1">
                       <CardTitle className="truncate text-base">{clean(row.name)}</CardTitle>

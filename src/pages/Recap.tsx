@@ -15,7 +15,7 @@ export default function Recap() {
   const liveWeek = data.current.schedule.some((g) => g.p === week && !g.done && g.hs + g.as > 0) ? week : undefined;
 
   return (
-    <>
+    <div className="data-studio recap-studio pb-8">
       <PageHeader title={`კვირის რეპორტაჟი · ${label}`} description="ყოველი კვირის მთავარი მომენტები: საუკეთესო, ყველაზე დიდი მოგება, ახლო მატჩი და კვირის ტაბლო." />
       {games.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 p-6 text-sm text-muted-foreground">
@@ -32,6 +32,6 @@ export default function Recap() {
       ) : (
         <RecapBoard key={label} label={label} games={games} liveWeek={liveWeek} />
       )}
-    </>
+    </div>
   );
 }

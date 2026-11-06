@@ -6,6 +6,7 @@ import time
 
 import espn_feed as ef
 import league_settings
+import nba_games
 import pickem_core
 import projections as PJ
 
@@ -124,6 +125,10 @@ def build(league):
     proj = PJ.build(league, settings(league), live_scores, played_today)
     lo, hi = pickem_core.bounds(period)
     week_days = range(lo, hi + 1)
+    days = _days(league, lo, hi, today)
+    # ნამდვილი NBA თამაშები: ანგარიში და დრო; გუნდის კოდით მოთამაშეს მივაბამთ
+    nba = nba_games.today(next((d["date"] for d in days if d["today"]), None))
+    clock = {s["code"]: g["clock"] for g in nba for s in (g["home"], g["away"]) if g["clock"]}
 
     def player(p, tid):
         d = day.get(p.playerId)
@@ -152,6 +157,7 @@ def build(league):
             "week_line": _line(w) if w else None,
             "per_game": pj.get("per_game", 0), "week_left": pj.get("week_left", 0), "week_games": pj.get("week_games", 0),
             "games": _week_games(p, week_days),
+            "clock": clock.get(getattr(p, "proTeam", None)) if status == "live" else None,
             # ძველი ველი (თავსებადობისთვის)
             "played": status == "final",
         }
@@ -201,6 +207,7 @@ def build(league):
         "is_points": is_points,
         "drafted": ef.is_drafted(league),
         "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "days": _days(league, lo, hi, today),
+        "days": days,
+        "nba": nba,
         "matchups": matchups,
     }

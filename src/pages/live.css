@@ -1,0 +1,27 @@
+/* Live center: scoped surfaces keep the rest of the site unchanged. */
+.live-hub { position:relative; display:grid; gap:28px; padding:28px; overflow:hidden; border:1px solid rgb(255 255 255 / .1); border-radius:24px; background:hsl(var(--card)); }
+.live-hub::after { content:""; position:absolute; pointer-events:none; right:-75px; top:-120px; width:340px; height:340px; border:1px solid rgb(255 255 255 / .04); border-radius:50%; box-shadow:0 0 0 45px rgb(255 255 255 / .01),0 0 0 90px rgb(255 255 255 / .008); }
+.live-hub-intro,.live-metrics {position:relative;z-index:1;min-width:0;}
+.live-eyebrow {display:flex;align-items:center;gap:8px;color:hsl(var(--muted-foreground));font-size:10px;font-weight:700;letter-spacing:.2em;}
+.live-dot {width:6px;height:6px;border-radius:50%;background:#a1a1aa;}
+.live-dot.is-live {background:#fb7185;box-shadow:0 0 12px #f43f5e;}
+.live-hub h2 {margin:14px 0 10px;font-size:clamp(21px,3vw,32px);font-weight:650;letter-spacing:-.035em;line-height:1.4;}
+.live-hub p {font-size:13px;color:#a1a1aa;line-height:1.8;}
+.live-week {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:20px;font-size:10px;color:#a1a1aa;}
+.live-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-self:center;}
+.live-metric {display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:18px 14px;border:1px solid rgb(255 255 255 / .07);border-radius:16px;background:rgb(255 255 255 / .025);}
+.live-metric strong {font-size:30px;line-height:1;font-weight:650;letter-spacing:-.05em;color:#fafafa;}
+.live-metric span {font-size:10px;color:#a1a1aa;line-height:1.6;}
+.live-metric-red,.live-metric-orange,.live-metric-green {color:hsl(var(--muted-foreground));}
+.live-matchup {background:hsl(var(--card));border-radius:22px;box-shadow:0 8px 28px rgb(0 0 0 / .15);transition:border-color .2s,box-shadow .2s;}
+.live-matchup::before {content:"";position:absolute;inset:0 25% auto;height:1px;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .25),transparent);pointer-events:none;}
+.live-team-row {padding:12px 0;}.live-team-row + .live-team-row {border-top:1px solid rgb(255 255 255 / .05);}
+.live-score {font-size:clamp(26px,4vw,38px);letter-spacing:-.055em;font-weight:700;}.is-leading .live-score {color:#fafafa;text-shadow:0 0 24px rgb(255 255 255 / .08);}
+.live-rosters {background:hsl(var(--background) / .35);}
+.live-player {background:hsl(var(--muted) / .35);border-radius:15px;}
+.live-nba-card {background:hsl(var(--card));box-shadow:0 4px 14px rgb(0 0 0 / .12);}
+.live-page button:focus-visible,.live-page a:focus-visible {outline:2px solid hsl(var(--ring));outline-offset:4px;}
+@media (min-width:1024px) {.live-hub {grid-template-columns:1.2fr 1fr;align-items:center;padding:32px;}}
+@media (max-width:400px) {.live-hub {padding:20px;}.live-metric {padding:14px 9px;}.live-metric span {font-size:9px;}.live-matchup-trigger {padding:16px;}}
+@media (hover:hover) {.live-matchup:hover {border-color:rgb(255 255 255 / .22);box-shadow:0 12px 32px rgb(0 0 0 / .22);}.live-player:hover {border-color:rgb(255 255 255 / .16);}.live-nba-card:hover {background:hsl(var(--muted));}}
+@media (prefers-reduced-motion:reduce) {.live-page * {animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
