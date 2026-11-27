@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeftRight, Award, BarChart3, CalendarRange, Crown, Lock, Shirt, Swords, TrendingUp } from "lucide-react";
+import { Activity, ArrowLeftRight, Award, BarChart3, CalendarRange, Crown, Lock, Shirt, Swords, TrendingUp } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean, fmt, plain } from "@/lib/format";
 import { espnImage } from "@/lib/logos";
@@ -196,6 +196,7 @@ export default function TeamProfile() {
 
   // ტრეიდები ამ სეზონში
   const trades = (data.trades?.current ?? []).filter((t) => t.sides.some((s) => same(s.team, m.team) || (s.to != null && same(s.to, m.team))));
+  const moves = (data.activity ?? []).filter((a) => a.tid === m.tid || a.sides?.some((s) => same(s.team, m.team))).slice(0, 8);
   const badges = achievements(data, m);
   const earned = badges.filter((b) => b.earned).length;
 
@@ -332,12 +333,15 @@ export default function TeamProfile() {
                         </div>
                         {p.season_line && p.gp > 0 && (
                           <div className="flex flex-wrap gap-1">
-                            {(["PTS", "REB", "AST"] as const).map((k) => (
-                              <span key={k} className="inline-flex items-baseline gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] tabular">
-                                <span className="font-semibold">{p.season_line![k]}</span>
-                                <span className="text-[9px] text-muted-foreground">{k}</span>
-                              </span>
-                            ))}
+                            {(["PTS", "REB", "AST", "STL", "BLK", "3PM", "TO", "FG%", "FT%"] as const).map((k) => {
+                              const value = p.season_line![k];
+                              return (
+                                <span key={k} className="inline-flex items-baseline gap-1 rounded-md border border-white/[0.04] bg-white/[0.035] px-1.5 py-0.5 text-[10px] tabular">
+                                  <span className="font-semibold">{k.includes("%") ? `${(value * 100).toFixed(0)}%` : value.toFixed(1)}</span>
+                                  <span className="text-[9px] text-muted-foreground">{k}</span>
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -352,6 +356,34 @@ export default function TeamProfile() {
             </Section>
 
             <div className="space-y-6">
+              {moves.length > 0 && (
+                <Section icon={<Activity className="h-4 w-4" />} title="ბოლო ფენტეზი აქტივობა" sub="ESPN-ზე დაფიქსირებული ცვლილებები">
+                  <div className="space-y-2">
+                    {moves.map((a) => {
+                      const added = a.added?.length ? a.added : [];
+                      const dropped = a.dropped?.length ? a.dropped : [];
+                      const trade = a.kind === "trade" || a.kind === "trade_review";
+                      return (
+                        <div key={a.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                            <span className="font-medium uppercase tracking-wide">{trade ? a.kind === "trade_review" ? "ტრეიდი განხილვაშია" : "ტრეიდი დასრულდა" : added.length ? "მოთამაშე აიყვანა" : "მოთამაშე გაუშვა"}</span>
+                            <time dateTime={a.date}>{new Date(a.date).toLocaleDateString("ka-GE", { day: "numeric", month: "short" })}</time>
+                          </div>
+                          {trade ? (
+                            <div className="mt-1 text-sm font-medium">{a.sides?.map((s) => clean(s.team)).join(" ↔ ")}</div>
+                          ) : (
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                              {added.map((p) => <Link key={`a${p.pid}`} to={`/player/${p.pid}`} className="text-win hover:underline">+ {p.name}</Link>)}
+                              {dropped.map((p) => <Link key={`d${p.pid}`} to={`/player/${p.pid}`} className="text-muted-foreground hover:text-foreground hover:underline">− {p.name}</Link>)}
+                            </div>
+                          )}
+                          {trade && <div className="mt-1 text-[11px] text-muted-foreground">{a.sides?.map((s) => `${clean(s.team)}: ${s.gives.map((p) => p.name).join(", ")}`).join(" · ")}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Section>
+              )}
               {/* ამ კვირის მატჩი */}
               {opp && (
                 <Section icon={<Swords className="h-4 w-4" />} title={`კვირა ${week}`} sub="ამ კვირის მატჩი">

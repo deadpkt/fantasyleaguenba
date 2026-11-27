@@ -17,7 +17,7 @@ export default function PageHeader({ title, description, children }: { title: st
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 items-start gap-4">
           {Icon && (
-            <span className="page-heading-icon hero-in mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-card sm:h-14 sm:w-14">
+            <span className="page-heading-icon hero-in mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/[0.12] bg-gradient-to-br from-white/[0.08] to-card shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:h-14 sm:w-14">
               <Icon className="h-6 w-6 text-foreground/90" strokeWidth={1.75} />
             </span>
           )}

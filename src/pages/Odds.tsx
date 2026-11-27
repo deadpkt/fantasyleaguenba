@@ -5,11 +5,12 @@ import { useData } from "@/lib/league";
 import { clean } from "@/lib/format";
 import { key, playoffOdds } from "@/lib/season";
 import { cn, tone } from "@/lib/utils";
+import { isOut } from "@/lib/injury";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 import ShareButton from "@/components/league/ShareButton";
 
-const pct = (value: number) => (value >= 0.995 ? ">99%" : value > 0 && value < 0.005 ? "<1%" : `${Math.round(value * 100)}%`);
+const pct = (value: number) => (value >= 0.9995 ? "100%" : value >= 0.995 ? ">99%" : value > 0 && value < 0.005 ? "<1%" : `${Math.round(value * 100)}%`);
 
 function Form({ trend }: { trend: number }) {
   if (trend > 0.04) {
@@ -35,12 +36,12 @@ function Form({ trend }: { trend: number }) {
 
 function Chance({ label, value, kind }: { label: string; value: number; kind: "playoff" | "final" | "title" }) {
   return (
-    <div>
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-semibold tabular">{pct(value)}</span>
+    <div className="min-w-0 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2.5 sm:px-3">
+      <div className="flex flex-col gap-1">
+        <span className="truncate text-[10px] text-muted-foreground sm:text-[11px]">{label}</span>
+        <span className="text-lg font-semibold leading-none tracking-tight tabular sm:text-xl">{pct(value)}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-700",
@@ -90,43 +91,45 @@ export default function SeasonOdds() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {odds.map((row, index) => {
           const tid = teamIds.get(key(row.name));
-          const stars = [...(managerOf(row.name)?.roster ?? [])].sort((a, b) => b.per_game - a.per_game).slice(0, 3);
+          const stars = [...(managerOf(row.name)?.roster ?? [])].filter((p) => !isOut(p.injury)).sort((a, b) => b.per_game - a.per_game).slice(0, 3);
           return (
             <Link key={row.name} to={tid ? `/team/${tid}` : "/managers"} className="block">
               <Card className="tone-card lift h-full" style={tone(index === 0 ? "gold" : index < playoffTeams ? "blue" : "red")}>
-                <CardHeader className="pb-3">
+                <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-lg font-semibold tabular">{index + 1}</div>
-                    <TeamAvatar name={row.name} size={42} />
+                    <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-lg font-semibold tabular", index === 0 ? "border-gold/20 bg-gold/10 text-gold" : "border-white/[0.07] bg-white/[0.04]")}>{index + 1}</div>
+                    <TeamAvatar name={row.name} size={44} />
                     <div className="min-w-0 flex-1">
                       <CardTitle className="truncate text-base">{clean(row.name)}</CardTitle>
-                      <CardDescription className="mt-0.5">
-                        {row.w}-{row.l} · სავარაუდო ადგილი {row.seed ? `#${row.seed.toFixed(1)}` : "-"}
+                      <CardDescription className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>{row.w}-{row.l}</span><span aria-hidden="true">·</span><span>სავარაუდო ადგილი {row.seed ? `#${row.seed.toFixed(1)}` : "-"}</span>
                       </CardDescription>
                       <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
                         <span>ძალა: {row.expected} ქულა/კვირა</span>
                         <Form trend={row.trend} />
                       </div>
                     </div>
-                    {index === 0 && <Crown className="h-5 w-5 text-gold" aria-label="ჩემპიონობის ფავორიტი" />}
+                    {index === 0 ? <Crown className="h-5 w-5 shrink-0 text-gold" aria-label="ჩემპიონობის ფავორიტი" /> : <span className={cn("shrink-0 rounded-full px-2 py-1 text-[9px] font-medium", index < playoffTeams ? "bg-win/10 text-win" : "bg-white/[0.05] text-muted-foreground")}>{index < playoffTeams ? "პლეი-ოფი" : "ზონის გარეთ"}</span>}
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
                   {stars.length > 0 && (
-                    <div className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-2 py-1.5">
-                      <span className="text-[11px] text-muted-foreground">ლიდერები</span>
+                    <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-white/[0.05] bg-white/[0.025] px-2.5 py-2">
+                      <span className="shrink-0 text-[10px] text-muted-foreground">ლიდერები</span>
                       {stars.map((p) => (
-                        <span key={p.pid} className="flex min-w-0 items-center gap-1 text-xs" title={`${p.name}: ${p.per_game} ქულა თამაშზე`}>
-                          <PlayerPhoto pid={p.pid} className="h-6 w-6 shrink-0 rounded-full bg-muted object-cover" />
+                        <span key={p.pid} className="flex min-w-0 items-center gap-1 text-[11px]" title={`${p.name}: ${p.per_game} ქულა თამაშზე`}>
+                          <PlayerPhoto pid={p.pid} className="h-5 w-5 shrink-0 rounded-full bg-muted object-cover" />
                           <span className="truncate">{p.name.split(" ").slice(-1)[0]}</span>
                           <span className="text-muted-foreground tabular">{Math.round(p.per_game)}</span>
                         </span>
                       ))}
                     </div>
                   )}
-                  <Chance label="პლეი-ოფი" value={row.playoffs} kind="playoff" />
-                  <Chance label="ფინალი" value={row.final} kind="final" />
-                  <Chance label="ჩემპიონობა" value={row.title} kind="title" />
+                  <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                    <Chance label="პლეი-ოფი" value={row.playoffs} kind="playoff" />
+                    <Chance label="ფინალი" value={row.final} kind="final" />
+                    <Chance label="ჩემპიონობა" value={row.title} kind="title" />
+                  </div>
                 </CardContent>
               </Card>
             </Link>

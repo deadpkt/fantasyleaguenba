@@ -23,11 +23,13 @@ const CATS: Cat[] = [
   { id: "STL", label: "STL", get: (p) => p.season_line?.STL ?? 0, digits: 1 },
   { id: "BLK", label: "BLK", get: (p) => p.season_line?.BLK ?? 0, digits: 1 },
   { id: "3PM", label: "3PM", get: (p) => p.season_line?.["3PM"] ?? 0, digits: 1 },
+  { id: "TO", label: "დაკარგვა", short: "TO", get: (p) => p.season_line?.TO ?? 0, digits: 1 },
+  { id: "FG%", label: "სროლა %", short: "FG%", get: (p) => p.season_line?.["FG%"] ?? 0, digits: 1 },
+  { id: "FT%", label: "ჯარიმა %", short: "FT%", get: (p) => p.season_line?.["FT%"] ?? 0, digits: 1 },
+  { id: "MIN", label: "წუთი", short: "MIN", get: (p) => p.season_line?.MIN ?? 0, digits: 1 },
 ];
 
-const show = (v: number, d = 0) => (d ? v.toFixed(d) : fmt(Math.round(v)));
-const pill = (on: boolean) => cn("whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition-colors", on ? "border-white bg-white text-black" : "border-white/10 text-muted-foreground hover:text-foreground");
-
+const show = (v: number, d = 0, pct = false) => (pct ? `${(v * 100).toFixed(1)}%` : d ? v.toFixed(d) : fmt(Math.round(v)));
 function Leaders() {
   const data = useData();
   const myTid = useMyTeam();
@@ -37,7 +39,7 @@ function Leaders() {
   const rows = useMemo(
     () =>
       ownedPlayers(data)
-        .filter((p) => (p.gp ?? 0) > 0 && (owner === "all" || key(p.owner) === key(owner)))
+        .filter((p) => (p.gp ?? 0) > 0 && (owner === "all" || key(p.owner) === key(owner)) && (!cat.id.includes("%") || cat.get(p) > 0))
         .sort((a, b) => cat.get(b) - cat.get(a))
         .slice(0, 25),
     [data, cat, owner],
@@ -50,22 +52,24 @@ function Leaders() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="-mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          {CATS.map((c) => (
-            <button key={c.id} type="button" onClick={() => setCat(c)} className={pill(cat.id === c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <select value={owner} onChange={(e) => setOwner(e.target.value)} className="rounded-full border border-white/10 bg-zinc-950 px-3 py-1.5 text-sm" aria-label="გუნდი">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/[0.07] bg-card/70 p-3 sm:grid-cols-2 sm:p-4">
+        <label className="grid gap-1.5 text-[11px] text-muted-foreground">
+          სტატისტიკა
+          <select value={cat.id} onChange={(e) => setCat(CATS.find((x) => x.id === e.target.value) ?? CATS[0])} className="h-10 rounded-xl border border-white/[0.08] bg-zinc-950 px-3 text-sm text-foreground outline-none transition-colors focus:border-white/25" aria-label="სტატისტიკა">
+            {CATS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-[11px] text-muted-foreground">
+          გუნდი
+          <select value={owner} onChange={(e) => setOwner(e.target.value)} className="h-10 rounded-xl border border-white/[0.08] bg-zinc-950 px-3 text-sm text-foreground outline-none transition-colors focus:border-white/25" aria-label="გუნდი">
           <option value="all">ყველა გუნდი</option>
           {data.managers.map((m) => (
             <option key={m.tid} value={m.team}>
               {clean(m.team)}
             </option>
           ))}
-        </select>
+          </select>
+        </label>
       </div>
 
       {rows.length === 0 ? (
@@ -89,7 +93,7 @@ function Leaders() {
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="block text-2xl font-semibold leading-none tabular">{show(cat.get(p), cat.digits)}</span>
+                  <span className="block text-2xl font-semibold leading-none tabular">{show(cat.get(p), cat.digits, cat.id.includes("%"))}</span>
                   <span className="text-[10px] text-muted-foreground">{cat.short ?? cat.label}</span>
                 </span>
               </Link>
@@ -117,7 +121,7 @@ function Leaders() {
                   <span className="hidden shrink-0 sm:block" title={clean(p.owner)}>
                     <TeamAvatar name={p.owner} size={22} badge={false} />
                   </span>
-                  <span className="w-12 shrink-0 text-right text-[15px] font-semibold tabular">{show(v, cat.digits)}</span>
+                  <span className="w-14 shrink-0 text-right text-[15px] font-semibold tabular">{show(v, cat.digits, cat.id.includes("%"))}</span>
                 </Link>
               );
             })}
@@ -144,7 +148,33 @@ function Teams() {
     .sort((a, b) => b.total - a.total);
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
+    <>
+    <div className="space-y-2 md:hidden">
+      {rows.map((r, i) => (
+        <article key={r.m.tid} className={cn("rounded-2xl border bg-card p-3.5", r.m.tid === myTid ? "border-white/20" : "border-white/[0.08]")}>
+          <div className="flex items-center gap-3">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-xs text-muted-foreground tabular">{i + 1}</span>
+            <Link to={`/team/${r.m.tid}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+              <TeamAvatar name={r.m.team} size={30} badge={false} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{clean(r.m.team)}</span>
+                {r.injured > 0 && <span className="text-[10px] text-loss">{r.injured} ტრავმით</span>}
+              </span>
+            </Link>
+            <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-xs tabular">{r.st ? `${r.st.w}-${r.st.l}` : "—"}</span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3 text-right tabular">
+            <div><div className="text-[10px] text-muted-foreground">სეზონი</div><div className="mt-0.5 text-sm font-semibold">{fmt(Math.round(r.total))}</div></div>
+            <div><div className="text-[10px] text-muted-foreground">თამაშზე</div><div className="mt-0.5 text-sm font-semibold">{r.avg ? r.avg.toFixed(1) : "—"}</div></div>
+            <div><div className="text-[10px] text-muted-foreground">კვირაში დარჩა</div><div className="mt-0.5 text-sm font-semibold">{r.pj?.games_left ?? "—"}</div></div>
+          </div>
+          {r.best && (r.best.total ?? 0) > 0 && <Link to={`/player/${r.best.pid}`} className="mt-3 flex items-center gap-2 border-t border-white/[0.06] pt-3 text-xs">
+            <PlayerPhoto pid={r.best.pid} className="h-7 w-7 rounded-full bg-muted object-cover" /><span className="flex-1 text-muted-foreground">საუკეთესო მოთამაშე</span><span className="font-medium">{r.best.name.split(" ").slice(-1)[0]}</span><b className="tabular">{fmt(r.best.total ?? 0)}</b>
+          </Link>}
+        </article>
+      ))}
+    </div>
+    <div className="hidden overflow-x-auto rounded-2xl border border-white/[0.08] bg-card md:block">
       <table className="w-full min-w-[680px] text-sm tabular">
         <thead className="border-b border-white/[0.08]">
           <tr className="text-[11px] text-muted-foreground [&>th]:py-2.5 [&>th]:font-medium">
@@ -188,6 +218,7 @@ function Teams() {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -203,7 +234,7 @@ export default function Stats() {
   const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "day";
   return (
     <div className="data-studio stats-studio pb-8">
-      <PageHeader title={`სტატისტიკა · ${data.current.label}`} description="ვინ რამდენი დაწერა ყოველ დღეს, სეზონის ლიდერები და გუნდები. ყველაფერი ESPN-იდან ახლდება.">
+      <PageHeader title={`სტატისტიკა · ${data.current.label}`} description="დღის შედეგები, მოთამაშეთა ლიდერები და გუნდების მაჩვენებლები.">
         <Updated at={data.updated_at} />
       </PageHeader>
       <div role="tablist" className="studio-tabs mb-7 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

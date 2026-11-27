@@ -4,11 +4,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Radio, Swords, Trophy, Users } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import Countdown from "@/components/league/Countdown";
-import { useNews } from "@/lib/useNews";
-import { ArticleCard } from "@/pages/News";
 import { TeamAvatar } from "@/components/league/team";
 import { SECTIONS } from "@/components/layout/SiteHeader";
 import ThisSeason, { HeroWeek, useTicker } from "@/components/league/ThisSeason";
@@ -100,24 +97,6 @@ function TeamStack({ names }: { names: string[] }) {
   );
 }
 
-/** 3 ბოლო NBA სიახლე */
-function LatestNews() {
-  const news = useNews();
-  if (news.status !== "ready") return null;
-  const { nba } = news.data;
-  if (!nba.length) return null;
-  return (
-    <section className="home-news space-y-4">
-      <SectionTitle title="სიახლეები" sub="NBA · ESPN" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {nba.slice(0, 3).map((a) => (
-          <ArticleCard key={a.headline} a={a} compact />
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function Home() {
   const data = useData();
   const { current } = data;
@@ -186,44 +165,39 @@ export default function Home() {
       <div className="home-today"><Today /></div>
 
 
-      <LatestNews />
-
       {/* ყველა გვერდი, ჯგუფებად */}
       <section className="space-y-4">
-        <SectionTitle title="ლიგის გზამკვლევი" sub="სეზონი, გუნდები და ისტორია" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionTitle title="სექციები" sub="აირჩიე, რა ნახო ლიგაზე" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {SECTIONS.filter((sec) => sec.pages[0].to !== "/").map((sec, i) => {
             const Icon = sec.icon;
             const c = QUICK_COLORS[i % QUICK_COLORS.length];
             return (
               <div
                 key={sec.label}
-                className={cn(
-                  "home-directory-card quick group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/90 p-4 transition-colors duration-200 hover:border-white/20",
-                  sec.pages.length > 4 && "sm:col-span-2 lg:col-span-1 lg:row-span-2",
-                )}
+                className="home-guide-card group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/90 p-4 transition-colors duration-200 hover:border-white/20 sm:p-5"
                 style={{ ["--c" as string]: c }}
               >
-                <Link to={sec.pages[0].to} className="relative mb-3 flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.05] text-[hsl(var(--c))]">
+                <Link to={sec.pages[0].to} className="relative flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.04] text-[hsl(var(--c))]">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <span>
-                    <span className="block font-semibold">{sec.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{sec.label}</span>
                     <span className="block text-[11px] text-muted-foreground">{sec.pages.length > 1 ? `${sec.pages.length} გვერდი` : "გახსნა"}</span>
                   </span>
-                  <ArrowRight className="ml-auto h-4 w-4 -translate-x-1 text-muted-foreground opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </Link>
                 {sec.pages.length > 1 && (
-                  <div className="relative flex flex-wrap gap-1.5">
-                    {sec.pages.map(({ to, label, icon: PIcon }) => (
+                  <div className="home-guide-links relative mt-4 grid grid-cols-2 gap-1.5 border-t border-white/[0.06] pt-3">
+                    {sec.pages.slice(1).map(({ to, label, icon: PIcon }) => (
                       <Link
                         key={to}
                         to={to}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
+                        className="inline-flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
                       >
-                        <PIcon className="h-3 w-3" />
-                        {label}
+                        <PIcon className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{label}</span>
                       </Link>
                     ))}
                   </div>

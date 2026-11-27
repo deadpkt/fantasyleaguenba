@@ -41,7 +41,7 @@ export const SECTIONS: Section[] = [
       { to: "/standings", label: "ცხრილი", icon: Table2 },
       { to: "/stats", label: "სტატისტიკა", icon: Activity },
       { to: "/analytics", label: "ანალიტიკა", icon: BarChart3 },
-      { to: "/draft-grades", label: "Draft Grades", icon: Medal },
+      { to: "/draft-grades", label: "დრაფტი", icon: Medal },
       { to: "/recap", label: "კვირის რეპორტაჟი", icon: Clapperboard },
       { to: "/trades", label: "ტრეიდები", icon: ArrowLeftRight },
     ],
@@ -201,7 +201,7 @@ export default function SiteHeader({ league, season, data }: { league: string; s
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 w-full border-b bg-zinc-950/95 pt-[env(safe-area-inset-top)] transition-[transform,border-color,box-shadow] duration-300 ease-out",
+        "sticky top-0 z-40 w-full border-b bg-zinc-950/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,border-color,box-shadow] duration-300 ease-out",
         scrolled ? "border-white/[0.08] shadow-[0_10px_30px_-20px_rgba(0,0,0,0.9)]" : "border-transparent",
         hidden && !open && "-translate-y-full",
       )}

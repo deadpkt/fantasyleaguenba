@@ -45,7 +45,9 @@ def availability(status, weeks_ahead):
         return 1.0
     table = {
         "INJURY_RESERVE": (0.0, 0.35, 0.8),
-        "OUT": (0.2, 0.7, 0.95),
+        # OUT means the player contributes nothing in the current scoring week.
+        # Availability rises again in later weeks because the status can clear.
+        "OUT": (0.0, 0.7, 0.95),
         "SUSPENSION": (0.0, 0.8, 1.0),
         "DOUBTFUL": (0.35, 0.95, 1.0),
         "QUESTIONABLE": (0.7, 1.0, 1.0),

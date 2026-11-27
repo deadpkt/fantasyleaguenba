@@ -71,21 +71,42 @@ function Photo({ pid, name }: { pid: number; name: string }) {
 /** ბოლო თამაშების ფანტაზი ქულები სვეტებად, საშუალოს ხაზით */
 function Form({ games, avg }: { games: PlayerCard["games"]; avg: number }) {
   const list = games.slice(0, 15).reverse();
-  if (list.length < 2) return null;
+  if (!list.length) return null;
+  const recent = games.slice(0, 5);
+  const recentAvg = recent.reduce((sum, g) => sum + g.fpts, 0) / recent.length;
+  const recentBest = Math.max(...recent.map((g) => g.fpts));
+  const above = recent.filter((g) => g.fpts >= avg).length;
   const max = Math.max(...list.map((g) => g.fpts), avg, 1);
   return (
-    <div className="relative mb-5 flex h-28 items-end gap-1">
-      <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/25" style={{ bottom: `${(avg / max) * 100}%` }}>
-        <span className="absolute -top-4 right-0 text-[10px] text-muted-foreground">საშ. {avg}</span>
+    <div className="space-y-4">
+      {list.length > 1 && (
+        <div className="relative flex h-28 items-end gap-1.5 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 pt-4">
+          <div className="pointer-events-none absolute inset-x-3 border-t border-dashed border-white/25" style={{ bottom: `${(avg / max) * 100}%` }}>
+            <span className="absolute -top-4 right-0 text-[10px] text-muted-foreground">საშ. {avg}</span>
+          </div>
+          {list.map((g) => (
+            <div
+              key={g.sp}
+              title={`${usDay(g.date)} vs ${g.opp}: ${g.fpts} ფანტაზი ქულა`}
+              className={cn("bar-grow flex-1 origin-bottom rounded-t-md", g.fpts >= avg ? "bg-win/75" : "bg-white/25")}
+              style={{ height: `${Math.max(4, (g.fpts / max) * 100)}%` }}
+            />
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          ["ბოლო 5-ის საშუალო", recentAvg.toFixed(1)],
+          ["ბოლო 5-ის საუკეთესო", fmt(recentBest)],
+          ["ბოლო თამაში", fmt(recent[0].fpts)],
+          ["საშუალოზე მეტი", `${above}/${recent.length}`],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
+            <div className="text-[10px] leading-tight text-muted-foreground">{label}</div>
+            <div className="mt-1 text-lg font-semibold tabular">{value}</div>
+          </div>
+        ))}
       </div>
-      {list.map((g) => (
-        <div
-          key={g.sp}
-          title={`${usDay(g.date)} vs ${g.opp}: ${g.fpts}`}
-          className={cn("bar-grow flex-1 origin-bottom rounded-t-sm", g.fpts >= avg ? "bg-win/70" : "bg-white/25")}
-          style={{ height: `${Math.max(4, (g.fpts / max) * 100)}%` }}
-        />
-      ))}
     </div>
   );
 }
@@ -140,7 +161,7 @@ function Outlook({ text }: { text: string }) {
 export default function Player() {
   const { pid } = useParams();
   const data = useData();
-  const { state } = useApi<PlayerCard>(`/api/player?pid=${pid}`, 60_000);
+  const { state } = useApi<PlayerCard>(`/api/player?pid=${pid}`, 30_000);
 
   if (state.status === "loading")
     return (
@@ -160,6 +181,7 @@ export default function Player() {
   const c1 = nba?.primary ?? "#888";
   const s = p.season;
   const trades = (data.trades?.current ?? []).filter((t) => t.sides.some((sd) => sd.gives.some((g) => g.pid === p.pid)));
+  const moves = (data.activity ?? []).filter((a) => a.added?.some((x) => x.pid === p.pid) || a.dropped?.some((x) => x.pid === p.pid));
   const tidOf = (team: string) => data.managers.find((m) => plain(m.team) === plain(team))?.tid;
   // ამ კვირის თამაშები: ლიგის მონაცემებიდან (გუნდის როსტერი ან თავისუფალი აგენტები)
   const mine = data.managers.flatMap((m) => m.roster).find((r) => r.pid === p.pid) ?? data.waivers.find((w) => w.pid === p.pid);
@@ -292,6 +314,7 @@ export default function Player() {
                         <th>3PM</th>
                         <th>TO</th>
                         <th>FG</th>
+                        <th>FT</th>
                         <th>MIN</th>
                       </tr>
                     </thead>
@@ -310,6 +333,9 @@ export default function Player() {
                           <td>{g.line.TO}</td>
                           <td className="whitespace-nowrap">
                             {g.line.FGM}/{g.line.FGA}
+                          </td>
+                          <td className="whitespace-nowrap">
+                            {g.line.FTM}/{g.line.FTA}
                           </td>
                           <td>{g.line.MIN}</td>
                         </tr>
@@ -361,11 +387,23 @@ export default function Player() {
               </div>
             </Section>
           )}
-          <Section icon={<History className="h-4 w-4" />} title="ლიგაში" sub="დრაფტები და ტრეიდები">
-            {p.drafts.length === 0 && trades.length === 0 ? (
+          <Section icon={<History className="h-4 w-4" />} title="ლიგაში" sub="დრაფტები, აყვანა, გაშვება და ტრეიდები">
+            {p.drafts.length === 0 && trades.length === 0 && moves.length === 0 ? (
               <p className="text-sm text-muted-foreground">ჩვენს დრაფტებზე არავის აუყვანია.</p>
             ) : (
               <ol className="relative space-y-4 border-l border-white/10 pl-4">
+                {moves.map((a) => {
+                  const added = a.added?.some((x) => x.pid === p.pid);
+                  return (
+                    <li key={a.id} className="relative text-sm">
+                      <span className={cn("absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-black", added ? "bg-win" : "bg-white/35")} />
+                      <div className="text-xs text-muted-foreground">
+                        {a.team} · {added ? "აიყვანა" : "გაუშვა"} · {new Date(a.date).toLocaleDateString("ka-GE", { day: "numeric", month: "short" })}
+                      </div>
+                      {p.name}
+                    </li>
+                  );
+                })}
                 {trades.map((t, i) => {
                   const from = t.sides.find((sd) => sd.gives.some((g) => g.pid === p.pid));
                   const to = t.sides.find((sd) => sd !== from);

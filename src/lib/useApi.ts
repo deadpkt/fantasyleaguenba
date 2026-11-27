@@ -28,8 +28,15 @@ export function useApi<T>(url: string, refreshMs = 0) {
   useEffect(() => {
     load();
     if (!refreshMs) return;
-    const id = window.setInterval(() => document.visibilityState === "visible" && load(true), refreshMs);
-    return () => window.clearInterval(id);
+    const refresh = () => document.visibilityState === "visible" && load(true);
+    const id = window.setInterval(refresh, refreshMs);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load, refreshMs]);
 
   return { state, reload: () => load(true) };
