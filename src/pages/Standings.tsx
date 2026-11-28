@@ -61,8 +61,9 @@ const TeamHead = () => <th className="sticky left-0 z-10 bg-card py-2.5 pl-3 tex
 function StandingsTable({ rows, tidOf, playoffs }: { rows: TableRow[]; tidOf: (n: string) => number | undefined; playoffs: number }) {
   const myTid = useMyTeam();
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
-      <table className="w-full min-w-[720px] text-sm tabular">
+    <>
+    <div className="standings-desktop-table league-table-shell overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
+      <table className="league-data-table w-full min-w-[720px] text-sm tabular">
         <thead className="border-b border-white/[0.08]">
           <tr>
             <TeamHead />
@@ -80,7 +81,7 @@ function StandingsTable({ rows, tidOf, playoffs }: { rows: TableRow[]; tidOf: (n
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.tid} className={cn("border-b border-white/[0.05] last:border-0", i === playoffs - 1 && i < rows.length - 1 && "border-b-2 border-b-white/20", r.tid === myTid && "[&>td]:bg-zinc-900")}>
+              <tr key={r.tid} className={cn("border-b border-white/[0.05] last:border-0", i === playoffs - 1 && i < rows.length - 1 && "playoff-cutline border-b-2", r.tid === myTid && "is-my-team")}>
               <TeamCell r={r} tid={tidOf(r.name)} rank={r.seed || i + 1} />
               <td className="px-2.5 text-right font-medium">{r.w}</td>
               <td className="px-2.5 text-right">{r.l}</td>
@@ -97,6 +98,25 @@ function StandingsTable({ rows, tidOf, playoffs }: { rows: TableRow[]; tidOf: (n
         </tbody>
       </table>
     </div>
+    <div className="standings-mobile-list md:hidden">
+      {rows.map((r, i) => (
+        <Link key={r.tid} to={tidOf(r.name) != null ? `/team/${tidOf(r.name)}` : "/managers"} className={cn("standings-mobile-row", r.tid === myTid && "is-my-team")}>
+          <div className="standings-mobile-head">
+            <span className="standings-rank">{r.seed || i + 1}</span>
+            <TeamAvatar name={r.name} size={34} badge={false} />
+            <span className="min-w-0 flex-1"><b className="block truncate">{clean(r.name)}</b><small>{r.abbrev}</small></span>
+            <span className={cn("standings-streak", r.streak.startsWith("W") ? "text-win" : r.streak.startsWith("L") ? "text-loss" : "text-muted-foreground")}>{r.streak}</span>
+          </div>
+          <div className="standings-mobile-stats">
+            <span><small>მოგება–წაგება</small><b>{r.w}–{r.l}{r.t ? `–${r.t}` : ""}</b></span>
+            <span><small>PCT</small><b>{pct(r.pct)}</b></span>
+            <span><small>ქულა</small><b>{fmt(Math.round(r.pf))}</b></span>
+            <span><small>GB</small><b>{r.gb || "—"}</b></span>
+          </div>
+        </Link>
+      ))}
+    </div>
+    </>
   );
 }
 
@@ -106,8 +126,8 @@ function StatsTable({ rows, tidOf }: { rows: TableRow[]; tidOf: (n: string) => n
   const sorted = [...rows].sort((a, b) => (LOWER_BETTER.has(sort) ? val(a, sort) - val(b, sort) : val(b, sort) - val(a, sort)));
   const best: Record<string, number> = Object.fromEntries(STAT_COLS.map((k) => [k, (LOWER_BETTER.has(k) ? Math.min : Math.max)(...rows.map((r) => val(r, k)))]));
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
-      <table className="w-full min-w-[820px] text-sm tabular">
+    <div className="league-table-shell overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
+      <table className="league-data-table w-full min-w-[820px] text-sm tabular">
         <thead className="border-b border-white/[0.08]">
           <tr>
             <TeamHead />
@@ -185,7 +205,7 @@ export default function Standings() {
         <Updated at={data.updated_at} />
       </PageHeader>
 
-      <div role="tablist" className="-mt-2 mb-5 flex gap-1 overflow-x-auto border-b border-white/[0.08] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" className="studio-tabs -mt-2 mb-5 flex max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -193,7 +213,7 @@ export default function Standings() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setParams(id === "table" ? {} : { tab: id }, { replace: true })}
-            className={cn("relative whitespace-nowrap px-3 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            className={cn("relative whitespace-nowrap px-4 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
           >
             {label}
             {tab === id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}

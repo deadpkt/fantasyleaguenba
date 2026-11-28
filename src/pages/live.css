@@ -95,11 +95,81 @@
   .live-team-tabs button { width:auto; min-width:0; max-width:180px; flex:0 1 auto; padding-inline:11px; }
   .live-team-tabs button span { max-width:110px; }
 }
+@media(max-width:640px) {
+  .live-page { padding-bottom:20px; }
+  .live-scoreboard-top { padding:13px 14px; }
+  .live-scoreboard-icon { width:36px;height:36px;border-radius:10px; }
+  .live-scoreboard-title { font-size:15px; }
+  .live-scoreboard-subtitle { font-size:10px; }
+  .live-matchup-rail { gap:7px; padding:9px; }
+  .live-rail-matchup { width:174px; min-width:174px; padding:7px 9px; }
+  .live-rail-team { min-height:29px; font-size:10px; }
+  .live-summary-score { padding:16px 10px 13px; }
+  .live-summary-team small { max-width:100px; }
+  .live-summary-proj > span { padding:10px 8px; }
+  .live-boxscore-toolbar { gap:10px; padding:11px 12px!important; }
+  .live-boxscore-title { gap:8px; }
+  .live-boxscore-title b { font-size:14px; }
+  .live-boxscore-title small { font-size:10px; }
+  .live-boxscore-controls { gap:9px; padding:10px 12px; }
+  .live-view-control,.live-view-tabs { width:100%; }
+  .live-view-tabs button { min-height:34px; padding-inline:7px; font-size:10px; }
+  .live-team-boxes { gap:10px; padding:0 9px 10px; }
+  .live-team-box { border-radius:11px; }
+  .live-team-box-head { min-height:54px; gap:8px; padding:8px 10px; }
+  .live-team-box-head b { font-size:11px; }
+  .live-team-box-head small { font-size:9px; }
+  .live-opponent-switch { height:33px; max-width:45%; padding-inline:8px!important; font-size:10px; }
+  .live-opponent-switch span { max-width:70px; }
+  .live-table-scroll { overflow:visible; padding:0 7px 6px; }
+  .live-box-table { width:100%; min-width:0; table-layout:fixed; border-collapse:separate; border-spacing:0 7px; }
+  .live-box-table thead { display:none; }
+  .live-box-table tbody { display:grid; gap:7px; }
+  .live-box-table tbody tr { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:stretch; overflow:hidden; border:1px solid hsl(var(--border)); border-radius:11px; background:hsl(var(--background) / .45); }
+  .live-box-table tbody tr:nth-child(even),.live-box-table tbody tr:hover { background:hsl(var(--background) / .45); }
+  .live-box-table td { display:flex; min-width:0; height:auto!important; min-height:43px; flex-direction:column; align-items:center; justify-content:center; gap:2px; overflow:hidden; padding:5px 2px; border:0; color:hsl(var(--foreground)); font-size:11px; text-align:center; text-overflow:ellipsis; }
+  .live-box-table td::before { color:hsl(var(--muted-foreground)); content:attr(data-label); font-size:8px; font-weight:600; line-height:1.1; }
+  .live-box-table td.player-cell { position:static; z-index:auto; grid-column:1 / -1; display:flex; min-width:0; min-height:0; align-items:center; padding:8px 9px; border:0; border-bottom:1px solid hsl(var(--border)); background:transparent!important; text-align:left; }
+  .live-box-table td.player-cell::before { content:none; }
+  .live-box-table td:nth-child(2),.live-box-table td:nth-child(3),.live-box-table td:nth-child(5),.live-box-table td:nth-child(9),.live-box-table td:nth-child(10),.live-box-table td:nth-child(12) { display:none; }
+  .live-box-table td:nth-child(4),.live-box-table td:nth-child(6),.live-box-table td:nth-child(7),.live-box-table td:nth-child(8),.live-box-table td:nth-child(11),.live-box-table td:nth-child(13) { display:flex; }
+  .live-box-table td.fpts-cell { border:0; color:hsl(var(--foreground)); font-size:12px; }
+  .live-box-table .player-cell { width:100%; }
+  .live-box-player { gap:9px; }
+  .live-box-player img { width:42px!important;height:42px!important; }
+  .live-box-player b { max-width:calc(100vw - 115px); font-size:12px; }
+  .live-box-player small { font-size:9px; }
+  .live-box-table .playing-row { border-color:rgb(239 68 68 / .35); background:rgb(239 68 68 / .06); }
+  .live-box-table .playing-row .player-cell { background:transparent!important; }
+  .live-box-table .bench-row { opacity:.66; }
+}
+@media(max-width:380px) {
+  .live-summary-top { padding-inline:10px; }
+  .live-summary-top > div:first-child { gap:5px; font-size:8px; }
+  .live-summary-state { padding-inline:6px; font-size:8px; }
+  .live-summary-team > img { width:34px!important;height:34px!important; }
+  .live-summary-number strong { font-size:23px; }
+  .live-summary-proj > span { padding-inline:6px; }
+  .live-summary-proj small { font-size:7px; }
+  .live-opponent-switch { max-width:42%; gap:4px; padding-inline:6px!important; }
+  .live-opponent-switch span { max-width:52px; }
+}
+@media(max-width:420px) {
+  .live-team-box-head { display:grid; grid-template-columns:36px minmax(0,1fr) auto; column-gap:9px; row-gap:7px; }
+  .live-team-box-head > :first-child { grid-column:1; grid-row:1; }
+  .live-team-box-head > span { grid-column:2; grid-row:1; }
+  .live-team-box-head > strong { grid-column:3; grid-row:1; }
+  .live-team-box-head > .live-opponent-switch { grid-column:1 / -1; grid-row:2; justify-self:end; max-width:100%; }
+  .live-opponent-switch span { max-width:140px; }
+}
 .live-opponent-switch { display:inline-flex; height:38px; flex:none; align-items:center; gap:7px; border-radius:999px!important; padding:0 13px!important; color:hsl(var(--muted-foreground)); font-size:11px; font-weight:550; }
 .live-opponent-switch:hover { border-color:hsl(var(--border)); background:hsl(var(--accent)); color:hsl(var(--foreground)); }
 .live-opponent-switch span { max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .live-team-box-head { gap:12px; }
 @media(max-width:520px) { .live-opponent-switch { height:35px; gap:5px; padding:0 9px!important; }.live-opponent-switch span { max-width:105px; }.live-opponent-switch svg { width:13px;height:13px; } }
+.live-summary-status { color:hsl(var(--primary))!important; font-size:9px!important; letter-spacing:.01em; }
+.live-prob-note { margin-top:7px; color:#858b96; font-size:9px; text-align:center; }
+.holiday-season .live-scoreboard-icon { border-color:rgb(167 243 208 / .14); color:#a7f3d0; }
 .live-scoreboard { border-radius:16px; }
 .live-scoreboard-top { padding:17px 19px; border-bottom-color:hsl(var(--border)); }
 .live-scoreboard-heading { display:flex; align-items:center; gap:12px; }

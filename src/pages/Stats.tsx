@@ -47,7 +47,7 @@ function Leaders() {
   const max = Math.max(1, ...rows.map((p) => cat.get(p)));
   const line = (p: (typeof rows)[number]) => {
     const l = p.season_line;
-    return l ? `${l.PTS} PTS · ${l.REB} REB · ${l.AST} AST` : "";
+    return l ? `${l.PTS ?? 0} PTS · ${l.REB ?? 0} REB · ${l.AST ?? 0} AST · ${l.STL ?? 0} STL · ${l.BLK ?? 0} BLK · ${l["3PM"] ?? 0} 3PM` : "";
   };
 
   return (
@@ -174,8 +174,8 @@ function Teams() {
         </article>
       ))}
     </div>
-    <div className="hidden overflow-x-auto rounded-2xl border border-white/[0.08] bg-card md:block">
-      <table className="w-full min-w-[680px] text-sm tabular">
+    <div className="league-table-shell hidden overflow-x-auto rounded-2xl border border-white/[0.08] bg-card md:block">
+      <table className="league-data-table w-full min-w-[680px] text-sm tabular">
         <thead className="border-b border-white/[0.08]">
           <tr className="text-[11px] text-muted-foreground [&>th]:py-2.5 [&>th]:font-medium">
             <th className="sticky left-0 z-10 bg-card pl-3 text-left sm:pl-4">გუნდი</th>
@@ -189,7 +189,7 @@ function Teams() {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.m.tid} className={cn("border-b border-white/[0.05] last:border-0", r.m.tid === myTid && "[&>td]:bg-zinc-900")}>
+            <tr key={r.m.tid} className={cn("border-b border-white/[0.05] last:border-0", r.m.tid === myTid && "is-my-team")}>
               <td className="sticky left-0 z-10 bg-card py-2.5 pl-3 pr-3 sm:pl-4">
                 <Link to={`/team/${r.m.tid}`} className="flex min-w-0 items-center gap-2.5 hover:underline">
                   <TeamAvatar name={r.m.team} size={26} badge={false} />
@@ -237,7 +237,7 @@ export default function Stats() {
       <PageHeader title={`სტატისტიკა · ${data.current.label}`} description="დღის შედეგები, მოთამაშეთა ლიდერები და გუნდების მაჩვენებლები.">
         <Updated at={data.updated_at} />
       </PageHeader>
-      <div role="tablist" className="studio-tabs mb-7 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" className="studio-tabs mb-7 flex max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -245,7 +245,7 @@ export default function Stats() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setParams(id === "day" ? {} : { tab: id }, { replace: true })}
-            className={cn("relative whitespace-nowrap px-3 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            className={cn("relative whitespace-nowrap px-4 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
           >
             {label}
             {tab === id && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}

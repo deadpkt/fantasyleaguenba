@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, type ComponentType, type CSSProperties } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useLeague } from "@/lib/useLeague";
 import { LeagueProvider } from "@/lib/league";
@@ -48,6 +48,7 @@ import SubNav from "@/components/layout/SubNav";
 import { InstallBanner } from "@/components/layout/InstallApp";
 import BottomNav from "@/components/layout/BottomNav";
 import ErrorBoundary from "@/components/layout/ErrorBoundary";
+import { isHolidaySeason } from "@/lib/holiday";
 
 /** შეცდომის ჩარჩო, რომელიც გვერდის შეცვლისას თავიდან ცდის */
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
@@ -66,10 +67,11 @@ function ScrollTop() {
 
 function PageSkeleton() {
   return (
-    <div className="space-y-6 pt-10 md:pt-14">
-      <Skeleton className="h-9 w-56" />
-      <Skeleton className="h-4 w-80 max-w-full" />
-      <Skeleton className="h-64" />
+    <div className="page-skeleton space-y-7 pt-8 md:pt-12" aria-label="გვერდი იტვირთება" role="status">
+      <div className="space-y-3"><Skeleton className="h-3 w-24" /><Skeleton className="h-10 w-64 max-w-full" /><Skeleton className="h-4 w-96 max-w-full" /></div>
+      <div className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
+      <Skeleton className="h-56" />
+      <div className="space-y-2 rounded-2xl border border-border/70 bg-card p-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
     </div>
   );
 }
@@ -78,7 +80,7 @@ function Loading({ error }: { error?: string }) {
   return (
     <div className="container relative z-10 space-y-6 py-10">
       {error ? (
-        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-5 text-sm">
+        <div className="load-error rounded-2xl border border-destructive/25 bg-card p-5 text-sm shadow-sm">
           <div className="font-medium">მონაცემები ვერ ჩაიტვირთა ESPN-იდან.</div>
           <div className="mt-1 text-muted-foreground">{error}</div>
         </div>
@@ -87,12 +89,30 @@ function Loading({ error }: { error?: string }) {
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-4 w-96 max-w-full" />
           <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-40" />
-            <Skeleton className="h-40" />
-            <Skeleton className="h-40" />
+            <Skeleton className="h-36" />
+            <Skeleton className="h-36" />
+            <Skeleton className="h-36" />
           </div>
+          <Skeleton className="h-56" />
         </>
       )}
+    </div>
+  );
+}
+
+function Snowfall() {
+  return (
+    <div className="winter-snowfall" aria-hidden="true">
+      {Array.from({ length: 40 }, (_, i) => (
+        <i key={i} style={{
+          "--flake-x": `${(i * 47.3) % 100}%`,
+          "--flake-y": `${(i * 29) % 100}%`,
+          "--flake-size": `${2 + (i % 5)}px`,
+          "--flake-duration": `${8 + ((i * 7) % 10)}s`,
+          "--flake-delay": `-${((i * 13) % 140) / 10}s`,
+          "--flake-drift": `${((i * 23) % 80) - 40}px`,
+        } as CSSProperties} />
+      ))}
     </div>
   );
 }
@@ -102,6 +122,8 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <div className={isHolidaySeason() ? "site-shell holiday-season" : "site-shell"}>
+      {isHolidaySeason() && <Snowfall />}
       <ScrollTop />
       <Backdrop />
       <SiteFx />
@@ -149,6 +171,7 @@ export default function App() {
           <BottomNav />
         </LeagueProvider>
       )}
+      </div>
     </BrowserRouter>
   );
 }

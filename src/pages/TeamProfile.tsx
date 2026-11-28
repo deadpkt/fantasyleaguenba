@@ -140,6 +140,7 @@ function FanBackdrop({ fan, c1, c2 }: { fan: string; c1: string; c2: string }) {
 }
 
 type Tab = "overview" | "story" | "rivals" | "badges";
+type RosterFilter = "all" | "active" | "bench" | "injured";
 const TABS: [Tab, string][] = [
   ["overview", "მიმოხილვა"],
   ["story", "ისტორია"],
@@ -154,8 +155,9 @@ export default function TeamProfile() {
   const { tid } = useParams();
   const data = useData();
   const [tab, setTab] = useState<Tab>("overview");
+  const [rosterFilter, setRosterFilter] = useState<RosterFilter>("all");
   const tradeBlock = useTradeBlock();
-  useEffect(() => setTab("overview"), [tid]);
+  useEffect(() => { setTab("overview"); setRosterFilter("all"); }, [tid]);
   const m = data.managers.find((x) => String(x.tid) === tid);
   if (!m) return <Navigate to="/managers" replace />;
 
@@ -212,13 +214,20 @@ export default function TeamProfile() {
   const seasonPts = m.roster.reduce((n, p) => n + (p.total ?? 0), 0);
   const block = tradeBlock;
   const roster = [...m.roster].sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || b.per_game - a.per_game);
+  const rosterCounts = {
+    all: roster.length,
+    active: roster.filter((p) => p.slot !== "BE" && p.slot !== "IR").length,
+    bench: roster.filter((p) => p.slot === "BE" || p.slot === "IR").length,
+    injured: roster.filter((p) => Boolean(p.injury)).length,
+  };
+  const visibleRoster = roster.filter((p) => rosterFilter === "all" || (rosterFilter === "active" ? p.slot !== "BE" && p.slot !== "IR" : rosterFilter === "bench" ? p.slot === "BE" || p.slot === "IR" : Boolean(p.injury)));
 
   return (
     <div className="space-y-6 pb-4 pt-8 md:pt-12">
       {m.fan && <FanBackdrop key={m.fan} fan={m.fan} c1={c1} c2={c2} />}
 
       {/* ჰერო */}
-      <section className="hero-in overflow-hidden rounded-2xl border border-white/[0.08] bg-card/95">
+      <section className="profile-hero team-profile-hero hero-in overflow-hidden rounded-2xl border border-white/[0.08] bg-card/95">
         {/* გუნდის ფერები: ორი სუფთა ზოლი */}
         <div className="flex h-1">
           <div className="flex-[3]" style={{ background: c1 }} />
@@ -270,7 +279,7 @@ export default function TeamProfile() {
                 ["პლეიოფი", m.rookie ? "-" : String(m.playoffs)],
               ] as const
             ).map(([label, value]) => (
-              <div key={label} className="border-l border-white/[0.08] pl-4">
+              <div key={label} className="profile-metric border-l border-white/[0.08] pl-4">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular">{value}</dd>
               </div>
@@ -280,7 +289,7 @@ export default function TeamProfile() {
       </section>
 
       {/* ჩანართები */}
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-white/[0.08] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" className="studio-tabs flex max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -288,7 +297,7 @@ export default function TeamProfile() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={cn("relative whitespace-nowrap px-3 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            className={cn("relative whitespace-nowrap px-4 py-2.5 text-sm transition-colors", tab === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
           >
             {label}
             {id === "badges" && <span className="ml-1.5 text-xs text-muted-foreground tabular">{earned}</span>}
@@ -309,8 +318,15 @@ export default function TeamProfile() {
               {m.roster.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-white/15 p-4 text-sm text-muted-foreground">როსტერი დრაფტის შემდეგ გამოჩნდება.</p>
               ) : (
-                <div className="space-y-2">
-                  {roster.map((p) => (
+                <div className="space-y-3">
+                  <div className="roster-filter" role="group" aria-label="შემადგენლობის ფილტრი">
+                    {([ ["all", "ყველა"], ["active", "სასტარტო"], ["bench", "სათადარიგო"], ["injured", "ტრავმა"] ] as [RosterFilter, string][]).map(([filter, label]) => (
+                      <button key={filter} type="button" aria-pressed={rosterFilter === filter} onClick={() => setRosterFilter(filter)}>
+                        {label}<span>{rosterCounts[filter]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {visibleRoster.length === 0 ? <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">ამ ფილტრში მოთამაშე არ არის.</p> : visibleRoster.map((p) => (
                     <Link
                       key={p.pid}
                       to={`/player/${p.pid}`}

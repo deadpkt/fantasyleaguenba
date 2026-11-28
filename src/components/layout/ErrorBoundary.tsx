@@ -18,16 +18,13 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="mx-auto max-w-md space-y-4 py-20 text-center">
-        <div className="text-4xl">🏀</div>
-        <h2 className="text-xl font-semibold">ეს გვერდი ვერ ჩაიტვირთა</h2>
-        <p className="text-sm text-muted-foreground">
-          სავარაუდოდ მონაცემები ჯერ ახლდება. სცადე გვერდის განახლება.
-          <br />
-          <span className="text-xs opacity-60">{this.state.error.message}</span>
-        </p>
-        <Button onClick={() => window.location.reload()}>
-          <RefreshCw /> განახლება
+      <div className="route-error mx-auto my-12 max-w-lg rounded-3xl border border-border bg-card p-7 text-center sm:p-10">
+        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center rounded-2xl border border-border bg-muted text-muted-foreground"><RefreshCw className="h-5 w-5" /></div>
+        <h2 className="text-xl font-semibold tracking-tight">ეს გვერდი ვერ ჩაიტვირთა</h2>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">მონაცემები შესაძლოა ახლდება. შეგიძლია გვერდი თავიდან ჩატვირთო.</p>
+        <details className="mt-4 text-left text-xs text-muted-foreground"><summary className="cursor-pointer select-none">ტექნიკური დეტალები</summary><p className="mt-2 break-words rounded-xl bg-background p-3">{this.state.error.message}</p></details>
+        <Button className="mt-5 rounded-full px-5" onClick={() => window.location.reload()}>
+          <RefreshCw /> თავიდან ჩატვირთვა
         </Button>
       </div>
     );

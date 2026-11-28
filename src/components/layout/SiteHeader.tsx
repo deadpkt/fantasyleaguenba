@@ -12,6 +12,7 @@ import {
   Medal,
   Menu,
   Radio,
+  Snowflake,
   Swords,
   Table2,
   Trophy,
@@ -26,6 +27,7 @@ import type { LeagueData } from "@/types";
 import NotificationBell from "@/components/league/NotificationBell";
 import MyTeamPicker from "@/components/league/MyTeamPicker";
 import { InstallMenuItem } from "@/components/layout/InstallApp";
+import { isHolidaySeason } from "@/lib/holiday";
 
 export type Page = { to: string; label: string; icon: LucideIcon };
 type Section = { label: string; icon: LucideIcon; pages: Page[]; also?: string[] };
@@ -68,12 +70,15 @@ export const sectionOf = (path: string) =>
   SECTIONS.find((s) => s.pages.some((p) => isActive(p.to, path)) || s.also?.some((a) => path.startsWith(a)));
 
 function Brand({ league }: { league: string }) {
+  const winter = isHolidaySeason();
   return (
-    <NavLink to="/" className="flex shrink-0 items-center gap-2.5">
-      <img src="/icon-192.png" alt="" className="h-8 w-8 rounded-lg" />
+    <NavLink to="/" className="site-brand flex shrink-0 items-center gap-2.5">
+      <img src="/icon-192.png" alt="" className="h-9 w-9 rounded-xl" />
       <span className="leading-none">
         <span className="block whitespace-nowrap text-[15px] font-semibold capitalize tracking-tight">{clean(league)}</span>
-        <span className="mt-0.5 block text-[11px] text-muted-foreground">Fantasy NBA</span>
+        <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground", winter && "brand-winter-caption")}>
+          {winter && <Snowflake className="h-3 w-3" />} {winter ? "Winter Fantasy League" : "Fantasy NBA"}
+        </span>
       </span>
     </NavLink>
   );
@@ -93,14 +98,14 @@ function SeasonPill({ season }: { season: string }) {
 const linkCls = (active: boolean) =>
   cn(
     "relative flex h-full items-center gap-1.5 whitespace-nowrap px-3 text-sm transition-colors",
-    active ? "text-foreground after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground" : "text-muted-foreground hover:text-foreground",
+    active ? "rounded-lg bg-primary/10 text-primary" : "text-muted-foreground hover:rounded-lg hover:bg-accent hover:text-foreground",
   );
 
 /** კომპიუტერის მენიუ */
 function DesktopNav() {
   const { pathname } = useLocation();
   return (
-    <nav className="hidden h-full items-stretch lg:flex">
+    <nav className="site-desktop-nav hidden h-full items-stretch lg:flex">
       {SECTIONS.map((sec) => (
         <NavGroup key={sec.label} sec={sec} active={sectionOf(pathname) === sec} />
       ))}
@@ -201,16 +206,16 @@ export default function SiteHeader({ league, season, data }: { league: string; s
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 w-full border-b bg-zinc-950/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,border-color,box-shadow] duration-300 ease-out",
+        "site-header sticky top-0 z-40 w-full border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,border-color,box-shadow] duration-300 ease-out",
         scrolled ? "border-white/[0.08] shadow-[0_10px_30px_-20px_rgba(0,0,0,0.9)]" : "border-transparent",
         hidden && !open && "-translate-y-full",
       )}
     >
-      <div className="container flex h-14 items-center gap-6">
+      <div className="site-header-inner container flex h-[4.25rem] items-center gap-5">
         <Brand league={league} />
         <DesktopNav />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="site-header-actions ml-auto flex items-center gap-2">
           <span className="hidden sm:inline-flex">
             <SeasonPill season={season} />
           </span>
@@ -222,7 +227,7 @@ export default function SiteHeader({ league, season, data }: { league: string; s
                 <Menu />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="flex w-[300px] flex-col border-white/10 bg-zinc-950 p-0">
+            <SheetContent side="right" className="site-mobile-sheet flex w-[320px] max-w-[88vw] flex-col border-border bg-card p-0">
               <div className="flex items-center gap-3 border-b border-white/[0.08] p-5">
                 <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
                 <div>

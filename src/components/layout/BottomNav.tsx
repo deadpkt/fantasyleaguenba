@@ -11,7 +11,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="მთავარი მენიუ"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-zinc-950 pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid h-[4.25rem]" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
         {TABS.map((s) => {

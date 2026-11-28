@@ -1,7 +1,7 @@
 import "./home.css";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, CalendarDays, Radio, Trophy, Users } from "lucide-react";
+import { Activity as ActivityIcon, ArrowRight, ArrowUpRight, CalendarDays, Radio, Trophy, Users } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { useMyTeam } from "@/lib/myTeam";
 import { TeamChoices } from "@/components/league/MyTeamPicker";
 import Today from "@/components/league/Today";
 import LiveStrip from "@/components/league/LiveStrip";
+import Updated from "@/components/league/Updated";
 
 /** "ყველა გვერდის" ბარათების ფერები (HSL) */
 const QUICK_COLORS = ["var(--red)", "var(--blue)", "var(--win)", "var(--gold)", "25 95% 60%"];
@@ -78,6 +79,9 @@ export default function Home() {
   const week = data.projections?.week ?? current.week;
   const standingsLeader = current.standings[0];
   const hasResults = current.standings.some(t => t.w + t.l > 0);
+  const myManager = data.managers.find((m) => m.tid === myTid);
+  const myRecord = myManager && current.standings.find((t) => clean(t.name) === clean(myManager.team));
+  const recentActivity = (data.activity ?? []).slice(0, 4);
 
   return (
     <div className="home-redesign space-y-10 pb-8 sm:space-y-14">
@@ -103,6 +107,17 @@ export default function Home() {
             {hasResults && standingsLeader && <span className="home-record tabular">{standingsLeader.w}<span>–</span>{standingsLeader.l}</span>}
             <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
           </Link>
+          {myManager && (
+            <Link to={`/team/${myManager.tid}`} className="home-my-team">
+              <span className="home-my-team-avatar"><TeamAvatar name={myManager.team} size={36} badge={false} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] text-muted-foreground">შენი გუნდი</span>
+                <span className="block truncate text-sm font-semibold">{clean(myManager.team)}</span>
+              </span>
+              <span className="home-my-team-record tabular">{myRecord ? `${myRecord.w}–${myRecord.l}` : `${myManager.roster.length} მოთამაშე`}</span>
+              <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+            </Link>
+          )}
         </div>
       </section>
 
@@ -122,6 +137,32 @@ export default function Home() {
       <div className="home-season"><ThisSeason /></div>
 
       <div className="home-today"><Today /></div>
+
+      {recentActivity.length > 0 && (
+        <section className="home-updates" aria-labelledby="home-updates-title">
+          <div className="home-updates-heading">
+            <div><span className="home-updates-icon"><ActivityIcon className="h-4 w-4" /></span><div><h2 id="home-updates-title">ლიგის ბოლო ცვლილებები</h2><p>ESPN Fantasy-ის უახლესი აქტივობა</p></div></div>
+            <div className="home-updates-actions"><Updated at={data.updated_at} /><Button asChild variant="ghost" size="sm"><Link to="/trades">ყველა <ArrowRight /></Link></Button></div>
+          </div>
+          <div className="home-updates-grid">
+            {recentActivity.map((item) => {
+              const isTrade = item.kind === "trade" || item.kind === "trade_review";
+              const detail = isTrade
+                ? item.sides?.map((side) => clean(side.team)).join(" ↔ ") || "გუნდებს შორის გაცვლა"
+                : [...(item.added ?? []), ...(item.dropped ?? [])].map((player) => player.name).join(", ") || "როსტერის ცვლილება";
+              const label = item.kind === "trade" ? "ტრეიდი დასრულდა" : item.kind === "trade_review" ? "ტრეიდი განხილვაშია" : item.kind === "drop" ? "მოთამაშე გაუშვეს" : "მოთამაშე აიყვანეს";
+              const team = item.team || item.sides?.[0]?.team;
+              const manager = data.managers.find((m) => m.tid === item.tid) ?? data.managers.find((m) => team && clean(m.team) === clean(team));
+              return <Link key={item.id} to={manager ? `/team/${manager.tid}` : "/trades"} className="home-update-row">
+                <span className="home-update-mark"><i className={isTrade ? "is-trade" : item.dropped?.length ? "is-drop" : "is-add"} /></span>
+                <span className="min-w-0 flex-1"><span className="home-update-label">{label}{team ? ` · ${clean(team)}` : ""}</span><b>{detail}</b></span>
+                <time dateTime={item.date}>{new Date(item.date).toLocaleDateString("ka-GE", { day: "numeric", month: "short" })}</time>
+                <ArrowUpRight className="home-update-arrow h-4 w-4" />
+              </Link>;
+            })}
+          </div>
+        </section>
+      )}
 
 
       {/* ყველა გვერდი, ჯგუფებად */}

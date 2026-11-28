@@ -22,7 +22,7 @@ export default function History() {
   const teamLink = (name: string) => managers.find((m) => m.team === name);
 
   return (
-    <>
+    <div className="data-studio history-studio">
       <PageHeader title="ისტორია" description="ჩემპიონები და All-Time ცხრილი ყველა სეზონიდან (რეგულარული სეზონის მატჩები)." />
 
       <div className="mb-12">
@@ -89,7 +89,7 @@ export default function History() {
           <h2 className="text-lg font-semibold">All-Time</h2>
           <p className="text-sm text-muted-foreground">OVR არის მენეჯერის რეიტინგი 60-დან 99-მდე. ითვლება მოგების %-ით, ქულებით და ტიტულებით.</p>
         </div>
-        <Card>
+        <Card className="league-table-shell overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -132,6 +132,6 @@ export default function History() {
           </Table>
         </Card>
       </section>
-    </>
+    </div>
   );
 }

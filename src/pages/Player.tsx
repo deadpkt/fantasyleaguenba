@@ -70,15 +70,22 @@ function Photo({ pid, name }: { pid: number; name: string }) {
 
 /** ბოლო თამაშების ფანტაზი ქულები სვეტებად, საშუალოს ხაზით */
 function Form({ games, avg }: { games: PlayerCard["games"]; avg: number }) {
-  const list = games.slice(0, 15).reverse();
+  const [range, setRange] = useState<5 | 10 | 15>(10);
+  const list = games.slice(0, range).reverse();
   if (!list.length) return null;
-  const recent = games.slice(0, 5);
+  const recent = games.slice(0, range);
   const recentAvg = recent.reduce((sum, g) => sum + g.fpts, 0) / recent.length;
   const recentBest = Math.max(...recent.map((g) => g.fpts));
   const above = recent.filter((g) => g.fpts >= avg).length;
   const max = Math.max(...list.map((g) => g.fpts), avg, 1);
   return (
     <div className="space-y-4">
+      <div className="player-form-toolbar">
+        <span><b>ქულების ფორმა</b><small>თამაშის ქულა სეზონის საშუალოსთან</small></span>
+        <div role="group" aria-label="ფორმის თამაშების რაოდენობა" className="player-form-range">
+          {([5, 10, 15] as const).map((count) => <button key={count} type="button" aria-pressed={range === count} onClick={() => setRange(count)}>ბოლო {count}</button>)}
+        </div>
+      </div>
       {list.length > 1 && (
         <div className="relative flex h-28 items-end gap-1.5 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 pt-4">
           <div className="pointer-events-none absolute inset-x-3 border-t border-dashed border-white/25" style={{ bottom: `${(avg / max) * 100}%` }}>
@@ -96,8 +103,8 @@ function Form({ games, avg }: { games: PlayerCard["games"]; avg: number }) {
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          ["ბოლო 5-ის საშუალო", recentAvg.toFixed(1)],
-          ["ბოლო 5-ის საუკეთესო", fmt(recentBest)],
+          [`ბოლო ${recent.length}-ის საშუალო`, recentAvg.toFixed(1)],
+          [`ბოლო ${recent.length}-ის საუკეთესო`, fmt(recentBest)],
           ["ბოლო თამაში", fmt(recent[0].fpts)],
           ["საშუალოზე მეტი", `${above}/${recent.length}`],
         ].map(([label, value]) => (
@@ -174,7 +181,7 @@ export default function Player() {
         <Skeleton className="h-72" />
       </div>
     );
-  if (state.status === "error") return <p className="pt-12 text-sm text-loss">ვერ ჩაიტვირთა: {state.message}</p>;
+  if (state.status === "error") return <div className="profile-error mt-10 rounded-2xl border border-loss/20 bg-card p-5"><p className="text-sm font-medium text-foreground">მოთამაშის მონაცემები ვერ ჩაიტვირთა</p><p className="mt-1 text-xs text-muted-foreground">{state.message}</p></div>;
 
   const p = normalizePlayer(state.data);
   const nba = nbaTeam(p.pro);
@@ -199,7 +206,7 @@ export default function Player() {
   return (
     <div className="space-y-6 pb-4 pt-8 md:pt-12">
       {/* ჰერო */}
-      <section className="hero-in relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/95">
+      <section className="profile-hero player-profile-hero hero-in relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/95">
         <div className="h-1" style={{ background: c1 }} />
         {p.jersey && (
           <span className="pointer-events-none absolute -right-2 top-2 select-none text-[9rem] font-bold leading-none text-white/[0.04] sm:text-[12rem]">{p.jersey}</span>
@@ -248,7 +255,7 @@ export default function Player() {
 
           <dl className="grid grid-cols-2 gap-y-4 border-t border-white/[0.08] pt-5 sm:grid-cols-3 lg:grid-cols-6">
             {strip.map(([label, value]) => (
-              <div key={label} className="border-l border-white/[0.08] pl-4">
+              <div key={label} className="profile-metric border-l border-white/[0.08] pl-4">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular">{value}</dd>
               </div>

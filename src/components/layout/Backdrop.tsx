@@ -30,8 +30,9 @@ export default function Backdrop() {
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       {/* წერტილოვანი ბადე — კიდეებისკენ ქრება */}
       <div className="backdrop-dots absolute inset-0" />
-      {/* რბილი ნათება ფარის უკან (gradient, არა blur: ტელეფონზე იაფია) */}
-      <div className="absolute inset-0 bg-[radial-gradient(45vh_45vh_at_85%_25%,rgb(249_115_22/0.07),transparent_70%),radial-gradient(40vh_40vh_at_5%_95%,rgb(59_130_246/0.05),transparent_70%)]" />
+      {/* ლურჯი, თბილი ოქროსფერი და წითელი სინათლე — ერთიან მუქ ფონზე */}
+      <div className="backdrop-glow absolute inset-0" />
+      <div className="backdrop-beams absolute inset-0" />
 
       <svg ref={svg} viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMid slice" className="absolute inset-0 h-full w-full opacity-80 max-md:opacity-25">
         <defs>
@@ -40,9 +41,9 @@ export default function Backdrop() {
             <stop offset="1" stopColor="#fb923c" stopOpacity="0.9" />
           </linearGradient>
           <radialGradient id="bd-ball" cx="35%" cy="30%" r="75%">
-            <stop offset="0" stopColor="#fdba74" />
-            <stop offset="0.55" stopColor="#f97316" />
-            <stop offset="1" stopColor="#7c2d12" />
+            <stop offset="0" stopColor="#ffc16c" />
+            <stop offset="0.55" stopColor="#f28c28" />
+            <stop offset="1" stopColor="#a94f17" />
           </radialGradient>
           <linearGradient id="bd-swish" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#fff7ed" />
@@ -101,7 +102,7 @@ export default function Backdrop() {
           <g opacity="0">
             <animateMotion dur={DUR} repeatCount="indefinite" path={ARC} keyPoints="0;0.93;1;1" keyTimes={T} calcMode="linear" />
             <animate attributeName="opacity" dur={DUR} repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.02;0.18;0.22;1" />
-            <circle r="30" fill="#f97316" opacity="0.35" filter="url(#bd-glow)" />
+            <circle r="30" fill="#f28c28" opacity="0.35" filter="url(#bd-glow)" />
             <g>
               <animateTransform attributeName="transform" type="rotate" dur={DUR} repeatCount="indefinite" values="0;-540;-600;-600" keyTimes={T} />
               <circle r="21" fill="url(#bd-ball)" />

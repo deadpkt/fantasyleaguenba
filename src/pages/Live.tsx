@@ -48,9 +48,9 @@ function BoxTable({ rows, view }: { rows: BoxRow[]; view: BoxView }) {
     <thead><tr><th className="player-cell">PLAYER</th><th>SLOT</th><th>OPP</th><th>STATUS</th>{STAT_COLS.map(([, label]) => <th key={label}>{label}</th>)}<th className="fpts-cell">FPTS</th></tr></thead>
     <tbody>{sorted.map((p) => <tr key={`${p.pid}-${p.slot}`} className={cn((p.slot === "BE" || p.slot === "IR") && "bench-row", p.status === "live" && "playing-row")}>
       <td className="player-cell"><Link className="live-box-player" to={`/player/${p.pid}`}><PlayerPhoto pid={p.pid} className="h-12 w-12 shrink-0 rounded-full bg-muted object-cover" /><span className="min-w-0"><b className="block truncate">{p.name}</b><small>{p.pro}{p.opp ? ` · vs ${p.opp}` : ""}</small></span></Link></td>
-      <td><span className="live-slot">{p.slot}</span></td><td>{p.opp ?? "—"}</td><td><span className={cn("live-status", p.status === "live" && "status-live", p.status === "final" && "status-final", p.injury && "status-out")}>{statusText(p, view)}</span></td>
-      {STAT_COLS.map(([key]) => <td key={key} className="tabular">{p.line ? pts(p.line[key]) : "—"}</td>)}
-      <td className="fpts-cell tabular">{pts(p.score)}</td>
+      <td data-label="SLOT"><span className="live-slot">{p.slot}</span></td><td data-label="OPP">{p.opp ?? "—"}</td><td data-label="STATUS"><span className={cn("live-status", p.status === "live" && "status-live", p.status === "final" && "status-final", p.injury && "status-out")}>{statusText(p, view)}</span></td>
+      {STAT_COLS.map(([key, label]) => <td key={key} data-label={label} className="tabular">{p.line ? pts(p.line[key]) : "—"}</td>)}
+      <td data-label="FPTS" className="fpts-cell tabular">{pts(p.score)}</td>
     </tr>)}</tbody>
   </table>{rows.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">ამ მონაკვეთში მოთამაშეების მონაცემები არ არის.</p>}</div>;
 }
@@ -104,6 +104,14 @@ export default function Live() {
   const homeWin = 1 - awayWin;
   const awayRows = view === "day" && dayMatch ? dayRows(dayMatch.away) : matchup ? teamRows(matchup.away, view === "week" ? "week" : "today") : [];
   const homeRows = view === "day" && dayMatch ? dayRows(dayMatch.home) : matchup ? teamRows(matchup.home, view === "week" ? "week" : "today") : [];
+  const playerStatus = (team: LiveTeam) => {
+    const active = team.starters;
+    const live = active.filter((p) => p.status === "live").length;
+    const upcoming = active.filter((p) => p.status === "upcoming").length;
+    const injured = active.filter((p) => Boolean(p.injury)).length;
+    const parts = [live > 0 && `${live} LIVE`, upcoming > 0 && `${upcoming} შემდეგი`, injured > 0 && `${injured} ტრავმა`].filter(Boolean);
+    return parts.length ? parts.join(" · ") : "ახლა არავინ თამაშობს";
+  };
 
   return <div className="live-page pb-8">
     <PageHeader title="Live" description={data ? `კვირა ${data.period} · ${matchups.length} matchup · ${activePlayers} მოთამაშე თამაშობს` : "Fantasy მატჩების live ანგარიში და box score"}>
@@ -126,11 +134,11 @@ export default function Live() {
           <CardHeader className="live-summary-top flex-row space-y-0"><CardTitle><Swords className="h-3.5 w-3.5" /> MATCHUP {selected + 1} · WEEK {data.period}</CardTitle><Badge variant={selectedLivePlayers > 0 ? "loss" : "secondary"} className="live-summary-state"><i />{selectedLivePlayers > 0 ? "LIVE SCORING" : "FANTASY BOX SCORE"}</Badge></CardHeader>
           <CardContent className="live-summary-content p-0">
           <div className="live-summary-score">
-            <div className="live-summary-team"><TeamAvatar name={matchup.away.name} size={56} badge={false} /><span><b>{clean(matchup.away.name)}</b><small>{matchup.away.games_left ?? 0} თამაში დარჩა</small></span></div>
+            <div className="live-summary-team"><TeamAvatar name={matchup.away.name} size={56} badge={false} /><span><b>{clean(matchup.away.name)}</b><small>{matchup.away.games_left ?? 0} თამაში დარჩა</small><small className="live-summary-status">{playerStatus(matchup.away)}</small></span></div>
             <div className="live-summary-number"><strong>{pts(matchup.away.score)}</strong><span>—</span><strong>{pts(matchup.home.score)}</strong></div>
-            <div className="live-summary-team is-home"><TeamAvatar name={matchup.home.name} size={56} badge={false} /><span><b>{clean(matchup.home.name)}</b><small>{matchup.home.games_left ?? 0} თამაში დარჩა</small></span></div>
+            <div className="live-summary-team is-home"><TeamAvatar name={matchup.home.name} size={56} badge={false} /><span><b>{clean(matchup.home.name)}</b><small>{matchup.home.games_left ?? 0} თამაში დარჩა</small><small className="live-summary-status">{playerStatus(matchup.home)}</small></span></div>
           </div>
-          <div className="live-winbar"><div className="live-win-track"><span style={{ width: `${Math.round(awayWin * 100)}%` }} /><i style={{ width: `${Math.round(homeWin * 100)}%` }} /></div><div className="live-winlabels"><b>{Math.round(awayWin * 100)}% შანსი</b><span>მოგების პროგნოზი</span><b>{Math.round(homeWin * 100)}% შანსი</b></div></div>
+          <div className="live-winbar"><div className="live-win-track" role="img" aria-label={`${clean(matchup.away.name)} ${Math.round(awayWin * 100)} პროცენტი, ${clean(matchup.home.name)} ${Math.round(homeWin * 100)} პროცენტი`}><span style={{ width: `${Math.round(awayWin * 100)}%` }} /><i style={{ width: `${Math.round(homeWin * 100)}%` }} /></div><div className="live-winlabels"><b>{Math.round(awayWin * 100)}% შანსი</b><span>მოგების პროგნოზი</span><b>{Math.round(homeWin * 100)}% შანსი</b></div><p className="live-prob-note">მიმდინარე ქულა · დარჩენილი მოთამაშეები · კვირის პროგნოზი</p></div>
           <div className="live-summary-proj"><span><small>კვირის პროგნოზი</small><b>{matchup.away.projected == null ? "—" : pts(matchup.away.projected)} <i>vs</i> {matchup.home.projected == null ? "—" : pts(matchup.home.projected)}</b></span><span><small>დღეს მოპოვებული</small><b>{pts(matchup.away.today)} <i>vs</i> {pts(matchup.home.today)}</b></span><span><small>სულ დარჩენილი თამაში</small><b>{(matchup.away.games_left ?? 0) + (matchup.home.games_left ?? 0)}</b></span></div>
           </CardContent>
         </Card>

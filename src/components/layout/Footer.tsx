@@ -12,7 +12,7 @@ const COLUMNS: { title: string; links: { to: string; label: string }[] }[] = [
 
 export default function Footer({ league, season, updatedAt }: { league: string; season: string; updatedAt?: string }) {
   return (
-    <footer className="relative z-10 mt-20 border-t border-white/[0.08] bg-background">
+    <footer className="site-footer relative z-10 mt-20 border-t border-border bg-background">
       <div className="container grid grid-cols-2 gap-x-6 gap-y-8 py-8 md:grid-cols-[1.4fr_repeat(3,1fr)] md:py-10">
         <div className="col-span-2 space-y-3 md:col-span-1">
           <Link to="/" className="flex items-center gap-3">
