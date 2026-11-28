@@ -1,7 +1,7 @@
 import "./live.css";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BarChart3, CalendarDays, RefreshCw, Swords } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, BarChart3, CalendarDays, RefreshCw, Swords } from "lucide-react";
 import type { DayPlayer, DayTeam, LiveData, LivePlayer, LiveTeam, StatLine } from "@/types";
 import { useApi } from "@/lib/useApi";
 import { clean } from "@/lib/format";
@@ -55,14 +55,15 @@ function BoxTable({ rows, view }: { rows: BoxRow[]; view: BoxView }) {
   </table>{rows.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">ამ მონაკვეთში მოთამაშეების მონაცემები არ არის.</p>}</div>;
 }
 
-function TeamBox({ team, rows, view, score, side }: { team: LiveTeam; rows: BoxRow[]; view: BoxView; score?: number; side: 0 | 1 }) {
+function TeamBox({ team, opponent, rows, view, score, side, onSwitch }: { team: LiveTeam; opponent: LiveTeam; rows: BoxRow[]; view: BoxView; score?: number; side: 0 | 1; onSwitch: () => void }) {
   const total = score ?? (view === "week" ? team.score : view === "today" ? team.today : rows.reduce((n, p) => n + p.score, 0));
   const liveCount = rows.filter((p) => p.status === "live").length;
   return <section className={cn("live-team-box", side === 0 ? "team-away" : "team-home")}>
     <div className="live-team-box-head">
       <TeamAvatar name={team.name} size={32} badge={false} />
-      <span className="min-w-0 flex-1 text-left"><b className="block truncate">{clean(team.name)}</b><small>{liveCount ? `${liveCount} მოთამაშე LIVE` : `${rows.length} მოთამაშე`}</small></span>
+      <span className="min-w-0 flex-1"><b className="block truncate">{clean(team.name)}</b><small>{liveCount ? `${liveCount} მოთამაშე LIVE` : `${rows.length} მოთამაშე`}</small></span>
       <strong className="tabular">{pts(total)}</strong>
+      <Button type="button" variant="outline" size="sm" className="live-opponent-switch" onClick={onSwitch} title={`${clean(opponent.name)}-ის სტატისტიკის ნახვა`}><ArrowLeftRight className="h-3.5 w-3.5" /><TeamAvatar name={opponent.name} size={21} badge={false} /><span>{clean(opponent.name)}</span></Button>
     </div>
     <BoxTable rows={rows} view={view} />
   </section>;
@@ -113,10 +114,10 @@ export default function Live() {
     {data && <>
       {!data.drafted && <p className="mb-4 rounded-lg border border-dashed border-white/15 p-3 text-sm text-muted-foreground">დრაფტი ჯერ არ ჩატარებულა. matchup-ები დრაფტის შემდეგ გამოჩნდება.</p>}
       <Card className="live-scoreboard" aria-label="კვირის matchup-ები">
-        <CardHeader className="live-scoreboard-top flex-row space-y-0"><div><span className="live-scoreboard-kicker">FANTASY LEAGUE · WEEK {data.period}</span><CardTitle className="live-scoreboard-title">კვირის მატჩები</CardTitle></div><Badge variant="secondary" className="live-section-count">{matchups.length} matchup</Badge></CardHeader>
+        <CardHeader className="live-scoreboard-top flex-row space-y-0"><div className="live-scoreboard-heading"><span className="live-scoreboard-icon"><CalendarDays className="h-4 w-4" /></span><span><CardTitle className="live-scoreboard-title">კვირის მატჩები</CardTitle><span className="live-scoreboard-subtitle">კვირა {data.period} <i /> აირჩიე დაპირისპირება</span></span></div><Badge variant="secondary" className="live-section-count">{matchups.length} მატჩი</Badge></CardHeader>
         <CardContent className="live-matchup-rail p-2.5" role="tablist" aria-label="აირჩიე matchup">
           {matchups.map((m, i) => <button key={`${m.away.tid}-${m.home.tid}-${i}`} type="button" role="tab" aria-selected={selected === i} onClick={() => { setSelected(i); setActiveTeam(0); }} className={cn("live-rail-matchup", selected === i && "is-selected")}>
-            {[m.away, m.home].map((t, j) => <span key={`${t.name}-${j}`} className="live-rail-team"><TeamAvatar name={t.name} size={20} badge={false} /><b className="truncate">{clean(t.name)}</b><strong className="tabular">{pts(t.score)}</strong></span>)}
+            {[m.away, m.home].map((t, j) => <span key={`${t.name}-${j}`} className={cn("live-rail-team", t.score > (j === 0 ? m.home.score : m.away.score) && "is-leading")}><TeamAvatar name={t.name} size={24} badge={false} /><b className="truncate">{clean(t.name)}</b><strong className="tabular">{pts(t.score)}</strong></span>)}
           </button>)}
         </CardContent>
       </Card>
@@ -136,17 +137,16 @@ export default function Live() {
         <Card className="live-boxscore-panel">
           <CardHeader className="live-boxscore-toolbar flex-row space-y-0 p-0">
             <div className="live-boxscore-title"><BarChart3 className="h-4 w-4" /><span><b>Box Score</b><small>მოთამაშეების დეტალური სტატისტიკა</small></span></div>
-            <Tabs value={mode} onValueChange={(value) => setMode(value as ScoreMode)}><TabsList className="live-mode-tabs"><TabsTrigger value="box">Box Score</TabsTrigger><TabsTrigger value="breakdown">Scoring Breakdown</TabsTrigger></TabsList></Tabs>
+            <Tabs className="live-mode-control" value={mode} onValueChange={(value) => setMode(value as ScoreMode)}><TabsList className="live-mode-tabs"><TabsTrigger value="box">Box Score</TabsTrigger><TabsTrigger value="breakdown">Scoring Breakdown</TabsTrigger></TabsList></Tabs>
           </CardHeader>
           <CardContent className="p-0">
           <div className="live-boxscore-controls">
-            <Tabs value={view} onValueChange={(value) => setView(value as BoxView)}><TabsList className="live-view-tabs"><TabsTrigger value="today">დღეს</TabsTrigger><TabsTrigger value="week">კვირის ჯამი</TabsTrigger><TabsTrigger value="day"><CalendarDays className="h-3.5 w-3.5" /> დღე</TabsTrigger></TabsList></Tabs>
-            <Tabs value={activeTeam === 0 ? "away" : "home"} onValueChange={(value) => setActiveTeam(value === "home" ? 1 : 0)}><TabsList className="live-team-tabs"><TabsTrigger value="away"><TeamAvatar name={matchup.away.name} size={20} badge={false} /><span className="truncate">{clean(matchup.away.name)}</span></TabsTrigger><TabsTrigger value="home"><TeamAvatar name={matchup.home.name} size={20} badge={false} /><span className="truncate">{clean(matchup.home.name)}</span></TabsTrigger></TabsList></Tabs>
+            <Tabs className="live-view-control" value={view} onValueChange={(value) => setView(value as BoxView)}><TabsList className="live-view-tabs"><TabsTrigger value="today">დღეს</TabsTrigger><TabsTrigger value="week">კვირის ჯამი</TabsTrigger><TabsTrigger value="day"><CalendarDays className="h-3.5 w-3.5" /> დღე</TabsTrigger></TabsList></Tabs>
           </div>
           {view === "day" && dayData && <div className="live-day-picker"><DayPicker data={dayData} onChange={setDayOverride} /></div>}
           {view === "day" && dayLoading && !dayData && <Skeleton className="mx-4 h-14" />}
           {view === "day" && dayError && !dayData && <p className="px-5 py-4 text-sm text-loss">დღის მონაცემები ვერ ჩაიტვირთა: {dayError}</p>}
-          {view === "day" && dayData && !dayMatch ? <p className="px-5 py-4 text-sm text-muted-foreground">არჩეულ გუნდებს ამ დღეს matchup არ ჰქონიათ.</p> : view === "day" && !dayData ? <Skeleton className="m-4 h-48" /> : mode === "box" ? <TeamBox team={activeTeam === 0 ? matchup.away : matchup.home} rows={activeTeam === 0 ? awayRows : homeRows} view={view} score={view === "day" && dayMatch ? (activeTeam === 0 ? dayMatch.away.total : dayMatch.home.total) : undefined} side={activeTeam} /> : <Breakdown away={matchup.away} home={matchup.home} view={view} awayRows={awayRows} homeRows={homeRows} />}
+          {view === "day" && dayData && !dayMatch ? <p className="px-5 py-4 text-sm text-muted-foreground">არჩეულ გუნდებს ამ დღეს matchup არ ჰქონიათ.</p> : view === "day" && !dayData ? <Skeleton className="m-4 h-48" /> : mode === "box" ? <TeamBox team={activeTeam === 0 ? matchup.away : matchup.home} opponent={activeTeam === 0 ? matchup.home : matchup.away} rows={activeTeam === 0 ? awayRows : homeRows} view={view} score={view === "day" && dayMatch ? (activeTeam === 0 ? dayMatch.away.total : dayMatch.home.total) : undefined} side={activeTeam} onSwitch={() => setActiveTeam(activeTeam === 0 ? 1 : 0)} /> : <Breakdown away={matchup.away} home={matchup.home} view={view} awayRows={awayRows} homeRows={homeRows} />}
           </CardContent>
         </Card>
       </>}

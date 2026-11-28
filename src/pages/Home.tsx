@@ -1,14 +1,14 @@
 import "./home.css";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Radio, Swords, Trophy, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Radio, Trophy, Users } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import Countdown from "@/components/league/Countdown";
 import { TeamAvatar } from "@/components/league/team";
 import { SECTIONS } from "@/components/layout/SiteHeader";
-import ThisSeason, { HeroWeek, useTicker } from "@/components/league/ThisSeason";
+import ThisSeason, { HeroWeek } from "@/components/league/ThisSeason";
 import { useMyTeam } from "@/lib/myTeam";
 import { TeamChoices } from "@/components/league/MyTeamPicker";
 import Today from "@/components/league/Today";
@@ -32,32 +32,6 @@ function SectionTitle({ title, sub, to }: { title: ReactNode; sub: string; to?: 
           </Link>
         </Button>
       )}
-    </div>
-  );
-}
-
-/** ტელევიზიის სტილის მორბენალი ხაზი ლიგის ფაქტებით */
-function Ticker({ items }: { items: string[] }) {
-  if (!items.length) return null;
-  const row = (hidden?: boolean) => (
-    <div className="ticker-track flex shrink-0 items-center gap-10 pr-10" aria-hidden={hidden}>
-      {items.map((t, i) => (
-        <span key={i} className="flex items-center gap-10 whitespace-nowrap text-sm">
-          <span>{t}</span>
-          <span className="h-1 w-1 rounded-full bg-orange-400/70" />
-        </span>
-      ))}
-    </div>
-  );
-  return (
-    <div className="ticker group relative flex items-stretch overflow-hidden rounded-xl border border-white/[0.08] bg-zinc-950/80">
-      <div className="z-10 flex shrink-0 items-center border-r border-white/[0.08] bg-zinc-950 px-3 text-[11px] font-semibold text-muted-foreground">
-        ამბები
-      </div>
-      <div className="flex min-w-0 flex-1 py-2.5 [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)]">
-        {row()}
-        {row(true)}
-      </div>
     </div>
   );
 }
@@ -100,18 +74,10 @@ function TeamStack({ names }: { names: string[] }) {
 export default function Home() {
   const data = useData();
   const { current } = data;
-  const ticker = useTicker();
   const myTid = useMyTeam();
   const week = data.projections?.week ?? current.week;
-  const matches = current.schedule.filter(g => g.p === week);
   const standingsLeader = current.standings[0];
   const hasResults = current.standings.some(t => t.w + t.l > 0);
-  const quickLinks = [
-    { to: "/live", label: "Live მატჩები", detail: `${matches.length} მატჩაფი ამ კვირაში`, icon: Radio },
-    { to: "/stats", label: "სტატისტიკა", detail: "დღის შედეგები და ლიდერები", icon: BarChart3 },
-    { to: "/analytics", label: "ანალიტიკა", detail: "პროგნოზები და შედარება", icon: Swords },
-    { to: "/recap", label: "კვირის რეპორტაჟი", detail: "შედეგები და მთავარი მომენტები", icon: CalendarDays },
-  ];
 
   return (
     <div className="home-redesign space-y-10 pb-8 sm:space-y-14">
@@ -140,14 +106,7 @@ export default function Home() {
         </div>
       </section>
 
-      <nav className="home-shortcuts" aria-label="სწრაფი გადასვლა">
-        {quickLinks.map(({to,label,detail,icon:Icon}) => <Link key={to} to={to} className="home-shortcut"><span className="home-shortcut-icon"><Icon size={19} /></span><span className="min-w-0"><span className="home-shortcut-title">{label}</span><span className="home-shortcut-detail">{detail}</span></span><ArrowUpRight className="home-shortcut-arrow" size={16} /></Link>)}
-      </nav>
-
-      <div className="space-y-5">
-        <LiveStrip />
-        <Ticker items={ticker} />
-      </div>
+      <LiveStrip />
 
       {/* ჯერ არ აურჩევია: მოკლე შეთავაზება */}
       {myTid == null && current.drafted && (
