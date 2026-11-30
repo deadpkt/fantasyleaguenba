@@ -1,7 +1,14 @@
-/** ტრავმის სტატუსები, რომლითაც მოთამაშე არ ითამაშებს (DAY_TO_DAY და QUESTIONABLE შეიძლება ითამაშოს) */
+/** სტატუსები, რომლითაც მიმდინარე მატჩის პროგნოზში მოთამაშე არ უნდა ჩაითვალოს. */
 const OUT = new Set(["OUT", "INJURY_RESERVE", "SUSPENSION"]);
+const DAY_TO_DAY = new Set(["DAY_TO_DAY", "DAYTODAY", "DTD", "D2D"]);
 
-export const isOut = (injury?: string | null) => !!injury && OUT.has(injury);
+const normalize = (injury?: string | null) => (injury ?? "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+
+export const isOut = (injury?: string | null) => OUT.has(normalize(injury));
+export const isUnavailableNow = (injury?: string | null) => isOut(injury) || DAY_TO_DAY.has(normalize(injury));
 
 /** მოკლე წარწერა: DAY_TO_DAY → DTD, INJURY_RESERVE → IR */
-export const injuryLabel = (injury: string) => ({ DAY_TO_DAY: "DTD", INJURY_RESERVE: "IR", QUESTIONABLE: "Q", SUSPENSION: "SUSP" })[injury] ?? injury.replace(/_/g, " ");
+export const injuryLabel = (injury: string) => {
+  const status = normalize(injury);
+  return ({ DAY_TO_DAY: "DTD", DAYTODAY: "DTD", DTD: "DTD", D2D: "DTD", INJURY_RESERVE: "IR", QUESTIONABLE: "Q", SUSPENSION: "SUSP" })[status] ?? status.replace(/_/g, " ");
+};

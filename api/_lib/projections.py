@@ -40,7 +40,7 @@ def per_game(p):
 
 def availability(status, weeks_ahead):
     """შანსი, რომ ითამაშებს (0–1). weeks_ahead: 0 = ეს კვირა, 1 = შემდეგი…"""
-    s = (status or "").upper()
+    s = (status or "").upper().replace("-", "_").replace(" ", "_")
     if not s or s in ("ACTIVE", "NORMAL"):
         return 1.0
     table = {
@@ -51,7 +51,12 @@ def availability(status, weeks_ahead):
         "SUSPENSION": (0.0, 0.8, 1.0),
         "DOUBTFUL": (0.35, 0.95, 1.0),
         "QUESTIONABLE": (0.7, 1.0, 1.0),
-        "DAY_TO_DAY": (0.8, 1.0, 1.0),
+        # OUT და DTD მიმდინარე matchup-ის დარჩენილ პროგნოზში ქულას არ ამატებს.
+        # მომდევნო კვირიდან DTD მოთამაშე აქტიურად ჩაითვლება, თუ ESPN-ის სტატუსი განახლდა.
+        "DAY_TO_DAY": (0.0, 1.0, 1.0),
+        "DAYTODAY": (0.0, 1.0, 1.0),
+        "DTD": (0.0, 1.0, 1.0),
+        "D2D": (0.0, 1.0, 1.0),
     }
     row = next((v for k, v in table.items() if k in s), (0.85, 1.0, 1.0))
     return row[min(weeks_ahead, 2)]

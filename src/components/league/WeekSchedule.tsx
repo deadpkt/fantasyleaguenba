@@ -5,7 +5,7 @@ import type { LiveData, LiveDay, LivePlayer, LiveTeam } from "@/types";
 import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
-import { injuryLabel, isOut } from "@/lib/injury";
+import { injuryLabel, isUnavailableNow } from "@/lib/injury";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 
 const WEEKDAY = ["კვ", "ორშ", "სამ", "ოთხ", "ხუთ", "პარ", "შაბ"];
@@ -24,8 +24,8 @@ const tbilisi = (iso: string) =>
 
 const roster = (t: LiveTeam) => [...t.starters, ...t.bench];
 const plays = (p: LivePlayer, sp: number) => p.games?.[String(sp)];
-/** IR-ზე მყოფი ან ტრავმით OUT ქულას არ მოიტანს, ამიტომ თვლაში არ შედის */
-const counts = (p: LivePlayer) => p.slot !== "IR" && !isOut(p.injury);
+/** OUT, DTD და IR მოთამაშეები აქტიურ რაოდენობასა და დარჩენილ პროგნოზში არ ითვლება. */
+const counts = (p: LivePlayer) => p.slot !== "IR" && !isUnavailableNow(p.injury);
 
 /** რომელი დღე გაიხსნას: ხვალ, თუ კვირა არ მთავრდება, თორემ დღეს */
 function defaultDay(days: LiveDay[]) {
@@ -61,7 +61,7 @@ function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer
   const myTid = useMyTeam();
   const mine = myTid != null && t.tid === myTid;
   const list = all.filter(counts);
-  const out = all.length - list.length;
+  const unavailable = all.length - list.length;
   return (
     <div className="planner-team flex items-center gap-3">
       <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: `hsl(var(${color}))`, opacity: lead ? 1 : 0.35 }} />
@@ -76,7 +76,7 @@ function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer
           ))}
           {list.length > 6 && <span className="ml-1 text-[10px] text-muted-foreground">+{list.length - 6}</span>}
           {list.length === 0 && <span className="text-[11px] text-muted-foreground">არავინ თამაშობს</span>}
-          {out > 0 && <span className="ml-2 text-[10px] font-semibold text-loss">{out} OUT</span>}
+          {unavailable > 0 && <span className="ml-2 rounded-full border border-loss/20 bg-loss/10 px-1.5 py-0.5 text-[9px] font-semibold text-loss">{unavailable} OUT/DTD</span>}
         </div>
       </div>
       <span className={cn("planner-count shrink-0 text-2xl font-semibold leading-none tabular", !lead && "text-muted-foreground")}>{list.length}<small>მოთ.</small></span>
@@ -109,8 +109,8 @@ function MatchRow({ away, home, sp }: { away: LiveTeam; home: LiveTeam; sp: numb
   return (
     <div className="planner-match overflow-hidden">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full space-y-1 p-4 text-left">
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>{diff === 0 ? "თანაბრად თამაშობენ" : `${clean((diff > 0 ? away : home).name)}: +${Math.abs(diff)} მოთამაშე`}</span>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span className="truncate">{diff === 0 ? (a.filter(counts).length + h.filter(counts).length ? "დღის აქტიური მოთამაშეები თანაბარია" : "ამ დღეს მოთამაშეები არ არიან") : `${clean((diff > 0 ? away : home).name)} · +${Math.abs(diff)} აქტიური`}</span>
           <span className="flex items-center gap-1">
             {open ? "დაკეცვა" : "სია"}
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")} />
@@ -164,17 +164,24 @@ export function WeekPlanner({ data }: { data: LiveData }) {
   };
   if (!days.length || sp == null || !data.drafted) return null;
   const total = (x: number) => data.matchups.reduce((n, m) => n + playing(m.away, x).filter(counts).length + playing(m.home, x).filter(counts).length, 0);
+  const selectedDay = days.find((day) => day.sp === sp);
+  const selectedTotal = selectedDay ? total(selectedDay.sp) : 0;
 
   return (
     <section className="planner-shell mb-5" aria-label="ვინ თამაშობს">
       <button type="button" onClick={toggle} aria-expanded={open} className="planner-header flex w-full items-center gap-3 text-left">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.03]"><CalendarDays className="h-5 w-5 text-foreground/80" /></span>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[hsl(var(--blue)/.22)] bg-[hsl(var(--blue)/.08)] text-[hsl(var(--blue))]"><CalendarDays className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-medium tracking-widest text-muted-foreground">კვირის განრიგი</span>
+          <span className="block text-[10px] font-semibold tracking-[.14em] text-muted-foreground">კვირა {data.period} · მოთამაშეების განრიგი</span>
           <span className="mt-1 block text-lg font-bold tracking-tight sm:text-xl">ვინ თამაშობს</span>
-          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">აირჩიე დღე და შეადარე გუნდების შემადგენლობები</span>
+          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">ნახე დღის მატჩები და აქტიური მოთამაშეები გუნდების მიხედვით</span>
         </span>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03]">
+        <span className="hidden shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-2 text-xs text-muted-foreground sm:flex">
+          <span className="text-foreground">{selectedDay ? dayName(days, selectedDay) : ""}</span>
+          <span className="h-1 w-1 rounded-full bg-border" />
+          <Users className="h-3.5 w-3.5 text-[hsl(var(--blue))]" />{selectedTotal} მოთამაშე
+        </span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background/40">
           <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
         </span>
       </button>
@@ -190,13 +197,14 @@ export function WeekPlanner({ data }: { data: LiveData }) {
                   onClick={() => setSp(d.sp)}
                   aria-pressed={on}
                   className={cn(
-                    "planner-day flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border py-3 transition-colors",
-                    on ? "border-white bg-white text-black" : "border-white/[0.08] bg-card hover:border-white/20",
+                    "planner-day relative flex w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 transition-all",
+                    on ? "border-[hsl(var(--blue)/.42)] bg-[hsl(var(--blue)/.1)] text-foreground shadow-[0_6px_18px_rgba(37,99,235,.12)]" : "border-border/70 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/80",
                   )}
                 >
-                  <span className={cn("text-[11px]", on ? "font-semibold" : "text-muted-foreground")}>{dayName(days, d).split(" ")[0]}</span>
-                  <span className="text-2xl font-bold leading-tight tabular">{dayOf(d)?.getUTCDate() ?? ""}</span>
-                  <span className={cn("text-[10px] tabular", on ? "text-black/60" : "text-muted-foreground")}><Users className="mr-1 inline h-2.5 w-2.5" />{total(d.sp)} მოთ.</span>
+                  {d.today && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[hsl(var(--red))]" title="დღეს" />}
+                  <span className={cn("text-[10px]", on ? "font-semibold text-[hsl(var(--blue))]" : "text-muted-foreground")}>{dayName(days, d).split(" ")[0]}</span>
+                  <span className="text-xl font-bold leading-tight tabular">{dayOf(d)?.getUTCDate() ?? ""}</span>
+                  <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] tabular", on ? "bg-[hsl(var(--blue)/.14)] text-[hsl(var(--blue))]" : "bg-muted/60 text-muted-foreground")}><Users className="h-2.5 w-2.5" />{total(d.sp)}</span>
                 </button>
               );
             })}
@@ -206,7 +214,7 @@ export function WeekPlanner({ data }: { data: LiveData }) {
               <MatchRow key={`${i}-${sp}`} away={m.away} home={m.home} sp={sp} />
             ))}
           </div>
-          <p className="flex items-start gap-2 border-t border-white/[0.06] pt-4 text-[11px] leading-relaxed text-muted-foreground"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />დრო თბილისით. IR-ზე მყოფი და ტრავმით OUT მოთამაშეები არ ითვლება.</p>
+          <p className="flex items-start gap-2 border-t border-border/60 pt-4 text-[11px] leading-relaxed text-muted-foreground"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />დრო თბილისით. OUT, DTD, IR და SUSP მოთამაშეები მიმდინარე კვირის დარჩენილ პროგნოზში არ ითვლება; უკვე დაგროვილი ქულა რჩება.</p>
         </div>
       </Fold>
     </section>
