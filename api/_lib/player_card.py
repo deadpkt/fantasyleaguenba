@@ -4,6 +4,7 @@
 import datetime
 
 import history as H
+import player_bio as PB
 import projections as PJ
 
 LINE = ("PTS", "REB", "AST", "STL", "BLK", "3PM", "TO", "FGM", "FGA", "FTM", "FTA", "MIN")
@@ -88,6 +89,9 @@ def build(league, pid):
         games.append({"sp": int(k), "date": _utc(v.get("date")), "opp": v.get("team"), "fpts": round(float(v.get("applied_total") or 0), 1),
                       "line": {s: round(float(tot.get(s, 0) or 0)) for s in LINE}})
     games.sort(key=lambda g: -g["sp"])
+    more = PB.build(pid)
+    for g in games:
+        g.update(PB.result_at(more["results"], g["date"]))
 
     season = p.stats.get(f"{league.year}_total") or {}
     avg = season.get("avg") or {}
@@ -99,8 +103,8 @@ def build(league, pid):
     inj = getattr(p, "injuryStatus", None)
     card = _card(league, pid)
     proj = p.stats.get(f"{league.year}_projected") or {}
-    news = [{"date": n.get("published"), "headline": n.get("headline", ""), "story": (n.get("story") or "")[:600]}
-            for n in (p.news or [])[:4] if n.get("headline")]
+    news = [{"date": n.get("published"), "headline": n.get("headline", ""), "story": (n.get("story") or "")[:2000]}
+            for n in (p.news or [])[:12] if n.get("headline")]
     return {
         "pid": pid, "name": p.name, "pro": p.proTeam, "pos": p.position,
         "jersey": card["jersey"], "pos_rank": getattr(p, "posRank", None) or None,
@@ -120,5 +124,6 @@ def build(league, pid):
         "games": games,
         "upcoming": upcoming,
         "drafts": _drafts(league, pid),
+        "bio": more["bio"], "ranks": more["ranks"], "awards": more["awards"], "career": more["career"],
         "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }

@@ -36,21 +36,16 @@ function Cup({ metal, className }: { metal: keyof typeof METAL; className?: stri
       {/* ფეხი და ძირი */}
       <rect x="54" y="96" width="12" height="20" fill={`url(#${id}g)`} />
       <rect x="36" y="116" width="48" height="10" rx="2" fill={`url(#${id}g)`} />
-      <rect x="28" y="126" width="64" height="22" rx="3" fill="#1c1917" stroke={b} strokeOpacity=".5" />
+      <rect x="28" y="126" width="64" height="22" rx="3" fill="#2b2d31" />
     </svg>
   );
 }
 
 function Shelf({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3">
-      <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">{title}</h2>
-      <div className="relative">
-        <div className="flex flex-wrap items-end justify-center gap-6 px-4 pb-4 pt-6 sm:justify-start sm:gap-10">{children}</div>
-        {/* თარო */}
-        <div className="h-3 rounded-sm bg-gradient-to-b from-zinc-600 via-zinc-800 to-zinc-900 shadow-[0_18px_30px_-10px_rgba(0,0,0,0.9)]" />
-        <div className="mx-2 h-6 bg-gradient-to-b from-white/[0.06] to-transparent [mask-image:linear-gradient(#000,transparent)]" />
-      </div>
+    <section className="rounded-2xl bg-card p-5 sm:p-7">
+      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+      <div className="flex flex-wrap items-end justify-center gap-6 pt-7 sm:justify-start sm:gap-10">{children}</div>
     </section>
   );
 }
@@ -65,12 +60,10 @@ function TrophyItem({ metal, season, team, line, big, i }: { metal: keyof typeof
       style={{ animationDelay: `${i * 120}ms` }}
     >
       <div className="relative transition-transform duration-500 ease-out [transform-style:preserve-3d] group-hover/t:[transform:rotateY(18deg)_translateY(-6px)]">
-        <div className={cn("absolute inset-x-4 bottom-0 h-6 rounded-full blur-xl", metal === "gold" ? "bg-amber-400/40" : metal === "silver" ? "bg-slate-300/25" : "bg-orange-700/30")} />
-        <Cup metal={metal} className={cn("relative drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)]", big ? "h-40 w-32 sm:h-48 sm:w-36" : "h-28 w-24")} />
-        <span className="trophy-shine pointer-events-none absolute inset-0" />
+        <Cup metal={metal} className={cn("relative", big ? "h-40 w-32 sm:h-48 sm:w-36" : "h-28 w-24")} />
       </div>
-      <div className="mt-2 rounded-md border border-white/10 bg-black/60 px-3 py-1.5">
-        <div className="font-mono text-[10px] tracking-widest text-muted-foreground">{season}</div>
+      <div className="mt-3 px-3">
+        <div className="text-xs tabular text-muted-foreground">{season}</div>
         <div className="flex items-center justify-center gap-1.5 text-sm font-semibold">
           <TeamAvatar name={team} size={16} badge={false} /> {clean(team)}
         </div>
@@ -89,15 +82,15 @@ export default function Trophies() {
   return (
     <>
       <PageHeader title="ტროფეების თარო" description="ლიგის ყველა ბანერი ერთ ადგილას. თასზე დაჭერით გუნდის პროფილზე გადახვალ." />
-      <div className="space-y-12">
+      <div className="space-y-4">
         <Shelf title="ჩემპიონები">
           {champs.map((c, i) => (
             <TrophyItem key={c.season} i={i} big metal="gold" season={c.season} team={c.team} line={`${c.rec} · ჩემპიონი`} />
           ))}
           <div className="flex flex-col items-center opacity-60">
             <div className="grid h-40 w-32 place-items-center rounded-2xl border-2 border-dashed border-white/15 text-4xl sm:h-48 sm:w-36">?</div>
-            <div className="mt-2 rounded-md border border-dashed border-white/15 px-3 py-1.5 text-center">
-              <div className="font-mono text-[10px] tracking-widest text-muted-foreground">{data.current.label}</div>
+            <div className="mt-3 px-3 text-center">
+              <div className="text-xs tabular text-muted-foreground">{data.current.label}</div>
               <div className="text-sm">ადგილი თავისუფალია</div>
             </div>
           </div>

@@ -1,29 +1,82 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
+import type { CurrentDraftPick } from "@/types";
 import { useData } from "@/lib/league";
 import { clean, fmt } from "@/lib/format";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import PageHeader from "@/components/layout/PageHeader";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
+import PlayerTile, { Face } from "@/components/league/PlayerTile";
+import { useFans } from "@/lib/logos";
+import { nbaCode, nbaSurface } from "@/lib/nba";
+import "./season.css";
 
-const gradeColor = (g: string) => (g === "—" ? "--muted-foreground" : g.startsWith("A") ? "--gold" : g.startsWith("B") ? "--blue" : "--red");
 const gradeFor = (delta: number) => delta >= 0.1 ? "A+" : delta >= 0.06 ? "A" : delta >= 0.03 ? "A-" : delta >= 0.01 ? "B+" : delta >= -0.01 ? "B" : delta >= -0.04 ? "B-" : delta >= -0.08 ? "C+" : "C";
 
 /** value: + = მოთამაშე დრაფტის ადგილზე უკეთესია (Steal), − = ადრე აიყვანეს (Reach) */
 function Value({ v }: { v: number }) {
-  if (Math.abs(v) < 4) return <span className="w-12 text-right text-[11px] text-muted-foreground tabular">≈</span>;
+  if (Math.abs(v) < 4) return <span className="w-12 text-right text-sm text-muted-foreground tabular">≈</span>;
   return (
-    <span className={cn("inline-flex w-12 items-center justify-end gap-0.5 text-[11px] font-semibold tabular", v > 0 ? "text-win" : "text-loss")}>
+    <span className={cn("inline-flex w-12 items-center justify-end gap-1 text-sm font-semibold tabular", v > 0 ? "text-win" : "text-loss")}>
       {v > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
       {v > 0 ? `+${v}` : v}
     </span>
   );
 }
 
+type Pick = CurrentDraftPick & { value: number };
+type TeamDraft = { team: string; picks: Pick[]; total: number; rank: number; grade: string };
+const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+
+/** დრაფტის დაფა: სვეტი = გუნდი, რიგი = რაუნდი */
+function Board({ teams, proOf }: { teams: TeamDraft[]; proOf: (pid: number) => string | null }) {
+  const order = [...teams].sort((a, b) => (a.picks[0]?.n ?? 0) - (b.picks[0]?.n ?? 0));
+  const rounds = [...new Set(teams.flatMap((t) => t.picks.map((p) => p.round)))].sort((a, b) => a - b);
+  return (
+    <div className="board" role="region" aria-label="დრაფტის დაფა" tabIndex={0}>
+      <table>
+        <thead>
+          <tr>
+            <th aria-label="რაუნდი" />
+            {order.map((t) => <th key={t.team}><span><TeamAvatar name={t.team} size={30} badge={false} /><span className="truncate">{clean(t.team)}</span></span></th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rounds.map((round) => (
+            <tr key={round}>
+              <th className="score">{round}</th>
+              {order.map((t) => (
+                <td key={t.team}>
+                  {t.picks.filter((p) => p.round === round).map((p) => {
+                    const pro = proOf(p.pid);
+                    return (
+                      <Link key={p.pid} to={`/player/${p.pid}`} className="board-pick" style={{ background: nbaSurface(pro ? nbaCode(pro) : null, 62) }} title={p.player}>
+                        <span className="board-text"><small className="tabular">#{p.n}</small><b>{lastName(p.player)}</b></span>
+                        <PlayerPhoto pid={p.pid} className="board-photo" />
+                      </Link>
+                    );
+                  })}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const TABS = [["grades", "შეფასებები"], ["board", "დაფა"]] as const;
+
 export default function DraftGrades() {
   const data = useData();
   const [open, setOpen] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "board" ? "board" : "grades";
+  const fan = useFans();
+  const pros = useMemo(() => new Map([...data.managers.flatMap((m) => m.roster), ...(data.waivers ?? [])].map((p) => [p.pid, p.pro] as const)), [data.managers, data.waivers]);
+  const proOf = (pid: number) => pros.get(pid) ?? null;
 
   const rows = useMemo(() => {
     const picks = data.current_draft ?? [];
@@ -43,6 +96,10 @@ export default function DraftGrades() {
   }, [data.current_draft]);
   const leagueAvg = rows.reduce((n, r) => n + r.total, 0) / Math.max(rows.length, 1);
 
+  const everyPick = rows.flatMap((r) => r.picks);
+  const steals = [...everyPick].sort((a, b) => b.value - a.value).filter((p) => p.value >= 4).slice(0, 6);
+  const reaches = [...everyPick].sort((a, b) => a.value - b.value).filter((p) => p.value <= -4).slice(0, 6);
+
   if (!rows.length) {
     return (
       <>
@@ -56,102 +113,68 @@ export default function DraftGrades() {
     <>
       <PageHeader
         title={`დრაფტი · ${data.current.label}`}
-        description="გუნდის შეფასება სეზონის პროგნოზს ეყრდნობა. გახსენი ბარათი, რომ პიკები და მათი ღირებულება ნახო."
+        description="გუნდის შეფასება სეზონის პროგნოზს ეყრდნობა. გახსენი გუნდი, რომ ყველა პიკი ნახო."
       />
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        {rows.map((r, idx) => {
-          const expanded = open === r.team;
-          const diff = r.total - leagueAvg;
-          const steal = [...r.picks].sort((a, b) => b.value - a.value)[0];
-          const reach = [...r.picks].sort((a, b) => a.value - b.value)[0];
-          return (
-            <article
-              key={r.team}
-              className={cn("pass-in overflow-hidden rounded-2xl border bg-card transition-colors", expanded ? "border-white/25" : "border-white/[0.08] hover:border-white/20", expanded && "md:col-span-2")}
-              style={{ animationDelay: `${idx * 50}ms` }}
-            >
-              <button
-                type="button"
-                className="group flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-white/[0.02] sm:p-5"
-                aria-expanded={expanded}
-                aria-controls={`draft-picks-${r.rank}`}
-                onClick={() => setOpen(expanded ? null : r.team)}
-              >
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-2xl font-semibold" style={{ background: `hsl(var(${gradeColor(r.grade)}) / 0.14)`, color: `hsl(var(${gradeColor(r.grade)}))` }}>
-                  {r.grade}
-                </span>
-                <TeamAvatar name={r.team} size={30} badge={false} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{clean(r.team)}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular">
-                    <span>#{r.rank}</span><span aria-hidden="true">·</span><span>{fmt(Math.round(r.total))} პროგნოზი</span>
-                  </div>
-                </div>
-                <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-500 ease-out", expanded && "rotate-180")} />
-              </button>
-
-              {/* პირველი 3 პიკი — ყოველთვის ჩანს */}
-              <div className="flex gap-2 px-4 pb-4 sm:px-5">
-                {r.picks.slice(0, 3).map((p) => (
-                  <div key={p.pid} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.06] p-1.5">
-                    <PlayerPhoto pid={p.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" />
-                    <div className="min-w-0 text-xs">
-                      <div className="truncate font-medium">{p.player.split(" ").slice(-1)[0]}</div>
-                      <div className="text-muted-foreground">#{p.n}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* რბილად იხსნება */}
-              <div id={`draft-picks-${r.rank}`} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out", expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-                <div className="min-h-0 overflow-hidden">
-                  <div className="space-y-4 border-t border-white/[0.07] bg-black/[0.08] px-4 py-4 sm:px-5">
-                    <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                        <div className={cn("text-lg font-semibold tabular", diff >= 0 ? "text-win" : "text-loss")}>
-                          {diff >= 0 ? "+" : ""}
-                          {fmt(Math.round(diff))}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground">ლიგის საშუალოსთან სხვაობა</div>
-                      </div>
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                        <div className="truncate font-semibold">{steal && steal.value >= 4 ? steal.player.split(" ").slice(-1)[0] : "-"}</div>
-                        <div className="text-[10px] text-muted-foreground">საუკეთესო პიკი <span className="text-win">(+)</span></div>
-                      </div>
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                        <div className="truncate font-semibold">{reach && reach.value <= -4 ? reach.player.split(" ").slice(-1)[0] : "-"}</div>
-                        <div className="text-[10px] text-muted-foreground">ადრე არჩეული <span className="text-loss">(−)</span></div>
-                      </div>
-                    </dl>
-
-                    <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
-                      {r.picks.map((p, i) => (
-                        <div
-                          key={p.pid}
-                          className={cn("flex min-w-0 items-center gap-2.5 rounded-xl border border-transparent px-2 py-2 text-sm transition-colors hover:border-white/[0.06] hover:bg-white/[0.025]", expanded && "pick-row")}
-                          style={{ animationDelay: `${120 + i * 35}ms` }}
-                        >
-                          <span className="w-12 shrink-0 font-mono text-[10px] text-muted-foreground">
-                            R{p.round} · #{p.n}
-                          </span>
-                          <PlayerPhoto pid={p.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" />
-                          <Link to={`/player/${p.pid}`} className="min-w-0 flex-1 truncate hover:underline">
-                            {p.player}
-                          </Link>
-                          <span className="text-xs text-muted-foreground tabular">{p.projected > 0 ? fmt(p.projected) : "პროგნ. —"}</span>
-                          <Value v={p.value} />
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">შეფასება იცვლება ESPN-ის პროგნოზის და რეალური შედეგების განახლებისას.</p>
-                  </div>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+      <div role="tablist" className="studio-tabs mb-6 flex gap-1">
+        {TABS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === "grades" ? {} : { tab: id }, { replace: true })} className={cn("text-sm", tab !== id && "text-muted-foreground hover:text-foreground")}>{label}</button>
+        ))}
       </div>
+
+      {tab === "board" ? <Board teams={rows} proOf={proOf} /> : (
+        <>
+          <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 md:grid-cols-2">
+            {rows.map((r) => {
+              const expanded = open === r.team;
+              const diff = Math.round(r.total - leagueAvg);
+              return (
+                <article key={r.team} className={cn("dr-card bg-card", expanded && "md:col-span-2")}>
+                  <button type="button" aria-expanded={expanded} aria-controls={`draft-picks-${r.rank}`} onClick={() => setOpen(expanded ? null : r.team)} style={{ background: nbaSurface(fan(r.team), 72) }}>
+                    <span className="dr-info">
+                      <span className="flex min-w-0 items-center gap-2.5"><TeamAvatar name={r.team} size={36} badge={false} /><span className="truncate font-semibold">{clean(r.team)}</span></span>
+                      <span className="score dr-grade">{r.grade}</span>
+                      <span className="text-xs text-white/85 tabular">#{r.rank}, პროგნოზი {fmt(Math.round(r.total))}</span>
+                    </span>
+                    <span className="dr-photos" aria-hidden>{r.picks.slice(0, 3).map((p) => <PlayerPhoto key={p.pid} pid={p.pid} />)}</span>
+                  </button>
+                  <div className="dr-foot">
+                    <span className="min-w-0 flex-1 truncate">{r.picks.slice(0, 3).map((p) => lastName(p.player)).join(", ")}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-muted-foreground">{expanded ? "დაკეცვა" : "ყველა პიკი"}<ChevronDown className={cn("h-4 w-4 transition-transform duration-300", expanded && "rotate-180")} /></span>
+                  </div>
+                  <div id={`draft-picks-${r.rank}`} className={cn("grid transition-[grid-template-rows] duration-300 ease-out", expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+                    <div className="min-h-0 overflow-hidden" style={{ visibility: expanded ? "visible" : "hidden" }}>
+                      <div className="border-t border-border p-4 sm:p-5">
+                        <p className="mb-3 text-sm text-muted-foreground">ლიგის საშუალოსთან: <b className={diff >= 0 ? "text-win" : "text-loss"}>{diff > 0 ? "+" : ""}{fmt(diff)}</b> საპროგნოზო ქულა</p>
+                        <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+                          {r.picks.map((p) => (
+                            <Link key={p.pid} to={`/player/${p.pid}`} className="dr-pick">
+                              <span className="score w-9 shrink-0 text-muted-foreground">#{p.n}</span>
+                              <Face pid={p.pid} pro={proOf(p.pid)} size={38} />
+                              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.player}</span><span className="block text-xs text-muted-foreground tabular">რაუნდი {p.round}{p.projected > 0 && `, პროგნოზი ${fmt(p.projected)}`}</span></span>
+                              <Value v={p.value} />
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {([["საუკეთესო პიკები", "პროგნოზით გაცილებით მაღლა დგანან, ვიდრე აირჩიეს.", steals], ["ნაადრევი პიკები", "უფრო ადრე აირჩიეს, ვიდრე პროგნოზით ეკუთვნოდათ.", reaches]] as const).map(([title, sub, list]) => list.length > 0 && (
+            <section key={title} className="mt-12">
+              <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+              <p className="mb-5 mt-1 text-sm text-muted-foreground">{sub}</p>
+              <div className="tile-row">
+                {list.map((p) => <PlayerTile key={p.pid} pid={p.pid} name={p.player} pro={proOf(p.pid)} owner={p.team} value={`${p.value > 0 ? "+" : ""}${p.value}`} label="ადგილი" note={`პიკი #${p.n}, რაუნდი ${p.round}`} />)}
+              </div>
+            </section>
+          ))}
+          <p className="mt-6 text-xs text-muted-foreground">შეფასება იცვლება ESPN-ის პროგნოზის განახლებისას.</p>
+        </>
+      )}
     </>
   );
 }

@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronDown, Clock3, Users } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { LiveData, LiveDay, LivePlayer, LiveTeam } from "@/types";
 import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
 import { injuryLabel, isUnavailableNow } from "@/lib/injury";
-import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
+import { TeamAvatar } from "@/components/league/team";
+import { Face } from "@/components/league/PlayerTile";
+import { useFans } from "@/lib/logos";
+import { nbaSurface } from "@/lib/nba";
+import "@/pages/season.css";
 
 const WEEKDAY = ["კვ", "ორშ", "სამ", "ოთხ", "ხუთ", "პარ", "შაბ"];
 
@@ -56,87 +60,80 @@ function Fold({ open, children }: { open: boolean; children: React.ReactNode }) 
   );
 }
 
-/** ტაბლოს ხაზი: გუნდი, ვინ თამაშობს (ფოტოები) და რამდენი */
-function TeamLine({ t, list: all, lead, color }: { t: LiveTeam; list: LivePlayer[]; lead: boolean; color: string }) {
-  const myTid = useMyTeam();
-  const mine = myTid != null && t.tid === myTid;
-  const list = all.filter(counts);
-  const unavailable = all.length - list.length;
-  return (
-    <div className="planner-team flex items-center gap-3">
-      <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: `hsl(var(${color}))`, opacity: lead ? 1 : 0.35 }} />
-      <TeamAvatar name={t.name} size={34} badge={false} />
-      <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-sm", mine ? "font-bold text-white" : "font-medium text-muted-foreground")}>{clean(t.name)}</div>
-        <div className="mt-0.5 flex h-5 items-center">
-          {list.slice(0, 6).map((p, i) => (
-            <span key={p.pid} className={cn("h-5 w-5 shrink-0 overflow-hidden rounded-full border border-[hsl(var(--card))] bg-muted", i > 0 && "-ml-1.5")}>
-              <PlayerPhoto pid={p.pid} className="h-full w-full" />
-            </span>
-          ))}
-          {list.length > 6 && <span className="ml-1 text-[10px] text-muted-foreground">+{list.length - 6}</span>}
-          {list.length === 0 && <span className="text-[11px] text-muted-foreground">არავინ თამაშობს</span>}
-          {unavailable > 0 && <span className="ml-2 rounded-full border border-loss/20 bg-loss/10 px-1.5 py-0.5 text-[9px] font-semibold text-loss">{unavailable} OUT/DTD</span>}
-        </div>
-      </div>
-      <span className={cn("planner-count shrink-0 text-2xl font-semibold leading-none tabular", !lead && "text-muted-foreground")}>{list.length}<small>მოთ.</small></span>
-    </div>
-  );
-}
+const tipOf = (p: LivePlayer, sp: number) => plays(p, sp)?.[1] ?? null;
+const byTip = (sp: number) => (a: LivePlayer, b: LivePlayer) => (tipOf(a, sp) ?? "z").localeCompare(tipOf(b, sp) ?? "z") || b.per_game - a.per_game;
 
 function PlayerLine({ p, sp }: { p: LivePlayer; sp: number }) {
   const [opp, tip] = plays(p, sp)!;
   return (
-    <Link to={`/player/${p.pid}`} className={cn("planner-player flex items-center gap-2.5 rounded-xl transition-colors hover:bg-white/[0.04]", !counts(p) && "opacity-50")}>
-      <PlayerPhoto pid={p.pid} className="h-10 w-10 shrink-0 rounded-xl bg-muted object-cover" />
+    <Link to={`/player/${p.pid}`} className={cn("wp-player", !counts(p) && "is-out")}>
+      <Face pid={p.pid} pro={p.pro} size={42} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium">{p.name}</span>
-        <span className="block text-[11px] text-muted-foreground">
+        <span className="block truncate text-sm font-semibold">{p.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">
           {p.pro} vs {opp}
-          {p.injury && <span className="ml-1.5 font-semibold text-loss">{injuryLabel(p.injury)}</span>}
+          {p.injury && !counts(p) && <b className="ml-1.5 text-loss">{injuryLabel(p.injury)}</b>}
         </span>
       </span>
-      {tip && <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] tabular">{tbilisi(tip)}</span>}
+      {tip && <span className="score shrink-0 text-sm">{tbilisi(tip)}</span>}
     </Link>
   );
 }
 
-function MatchRow({ away, home, sp }: { away: LiveTeam; home: LiveTeam; sp: number }) {
-  const a = playing(away, sp);
-  const h = playing(home, sp);
-  const diff = a.filter(counts).length - h.filter(counts).length;
-  const [open, setOpen] = useState(false);
+function MatchRow({ away, home, sp, open, onToggle }: { away: LiveTeam; home: LiveTeam; sp: number; open: boolean; onToggle: () => void }) {
+  const box = useRef<HTMLElement>(null);
+  // დანარჩენები რომ იმალება, გახსნილი ეკრანზე უნდა დარჩეს
+  useEffect(() => {
+    if (open) box.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  const myTid = useMyTeam();
+  const fan = useFans();
+  const sides = [away, home].map((t, i) => {
+    const all = playing(t, sp);
+    return { t, all, on: all.filter(counts), code: i === 1 && fan(away.name) === fan(home.name) ? null : fan(t.name) };
+  });
+  const tips = sides.flatMap((s) => s.on.map((p) => tipOf(p, sp))).filter(Boolean).sort() as string[];
+  const diff = sides[0].on.length - sides[1].on.length;
   return (
-    <div className="planner-match overflow-hidden">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full space-y-1 p-4 text-left">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span className="truncate">{diff === 0 ? (a.filter(counts).length + h.filter(counts).length ? "დღის აქტიური მოთამაშეები თანაბარია" : "ამ დღეს მოთამაშეები არ არიან") : `${clean((diff > 0 ? away : home).name)} · +${Math.abs(diff)} აქტიური`}</span>
-          <span className="flex items-center gap-1">
-            {open ? "დაკეცვა" : "სია"}
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")} />
-          </span>
-        </div>
-        <TeamLine t={away} list={a} lead={diff >= 0} color="--red" />
-        <TeamLine t={home} list={h} lead={diff <= 0} color="--blue" />
+    <article ref={box} className="wp-match pass-in">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="wp-head">
+        <span className="wp-duo">
+          {sides.map(({ t, on, code }, i) => (
+            <span key={t.name} className={cn("wp-half", i === 1 && "is-right")} style={{ background: nbaSurface(code, 72) }}>
+              <TeamAvatar name={t.name} size={38} badge={false} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{clean(t.name)}</span>
+                {myTid != null && t.tid === myTid && <span className="block text-xs text-white/85">შენი გუნდი</span>}
+              </span>
+              <span className={cn("score text-4xl leading-none", on.length < sides[1 - i].on.length && "opacity-60")}>{on.length}</span>
+            </span>
+          ))}
+        </span>
+        <span className="wp-faces">
+          {sides.map(({ t, on }, i) => (
+            <span key={t.name} className={cn(i === 1 && "is-right")}>
+              {on.length === 0 && <span className="text-xs text-muted-foreground">არავინ თამაშობს</span>}
+              {on.slice(0, 7).map((p) => <Face key={p.pid} pid={p.pid} pro={p.pro} size={36} />)}
+              {on.length > 7 && <span className="wp-more">+{on.length - 7}</span>}
+            </span>
+          ))}
+        </span>
+        <span className="wp-foot">
+          <span className="min-w-0 truncate">{diff === 0 ? "თანაბარი რაოდენობა" : `${clean((diff > 0 ? away : home).name)}: ${Math.abs(diff)}-ით მეტი`}{tips[0] && `, იწყება ${tbilisi(tips[0])}-ზე`}</span>
+          <span className="flex shrink-0 items-center gap-1">{open ? <><ArrowLeft className="h-4 w-4" /> ყველა მატჩი</> : <>ვინ და როდის <ChevronDown className="h-4 w-4" /></>}</span>
+        </span>
       </button>
       <Fold open={open}>
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-white/[0.06] p-3 sm:grid-cols-2">
-          {[
-            [away, a],
-            [home, h],
-          ].map(([t, list]) => (
-            <div key={(t as LiveTeam).name}>
-              <div className="px-1.5 pb-1 text-[11px] text-muted-foreground">{clean((t as LiveTeam).name)}</div>
-              {(list as LivePlayer[]).length === 0 ? (
-                <p className="px-1.5 text-xs text-muted-foreground">არავინ</p>
-              ) : (
-                (list as LivePlayer[]).map((p) => <PlayerLine key={p.pid} p={p} sp={sp} />)
-              )}
+        <div className="wp-lists">
+          {sides.map(({ t, all }) => (
+            <div key={t.name} className="min-w-0">
+              <div className="mb-1 px-2 text-xs text-muted-foreground">{clean(t.name)}</div>
+              {all.length === 0 ? <p className="px-2 text-sm text-muted-foreground">არავინ</p> : [...all].sort((a, b) => Number(counts(b)) - Number(counts(a)) || byTip(sp)(a, b)).map((p) => <PlayerLine key={p.pid} p={p} sp={sp} />)}
             </div>
           ))}
         </div>
       </Fold>
-    </div>
+    </article>
   );
 }
 
@@ -146,6 +143,7 @@ const FOLD_KEY = "wcf-who-plays-open";
 export function WeekPlanner({ data }: { data: LiveData }) {
   const days = (data.days ?? []).filter((d) => !d.past);
   const [sp, setSp] = useState(() => defaultDay(days));
+  const [focus, setFocus] = useState<number | null>(null);
   // მთელი სექციის აკეცვა: არჩევანი ამ ბრაუზერში ინახება
   const [open, setOpen] = useState(() => {
     try {
@@ -167,54 +165,39 @@ export function WeekPlanner({ data }: { data: LiveData }) {
   const selectedDay = days.find((day) => day.sp === sp);
   const selectedTotal = selectedDay ? total(selectedDay.sp) : 0;
 
+  const busiest = Math.max(1, ...days.map((d) => total(d.sp)));
+  // დღის ყველაზე ძლიერი მოთამაშეები: დაკეცილ სექციაზეც ჩანს
+  const stars = data.matchups.flatMap((m) => [...playing(m.away, sp), ...playing(m.home, sp)]).filter(counts).sort((a, b) => b.per_game - a.per_game);
+
   return (
-    <section className="planner-shell mb-5" aria-label="ვინ თამაშობს">
-      <button type="button" onClick={toggle} aria-expanded={open} className="planner-header flex w-full items-center gap-3 text-left">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[hsl(var(--blue)/.22)] bg-[hsl(var(--blue)/.08)] text-[hsl(var(--blue))]"><CalendarDays className="h-5 w-5" /></span>
+    <section className="wp snow-ledge mb-5" aria-label="ვინ თამაშობს">
+      <button type="button" onClick={toggle} aria-expanded={open} className="wp-head wp-title">
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-semibold tracking-[.14em] text-muted-foreground">კვირა {data.period} · მოთამაშეების განრიგი</span>
-          <span className="mt-1 block text-lg font-bold tracking-tight sm:text-xl">ვინ თამაშობს</span>
-          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">ნახე დღის მატჩები და აქტიური მოთამაშეები გუნდების მიხედვით</span>
+          <span className="block text-xl font-bold tracking-tight">ვინ თამაშობს</span>
+          <span className="mt-1 block text-sm text-muted-foreground">{selectedDay ? dayName(days, selectedDay) : ""}: {selectedTotal} მოთამაშე</span>
         </span>
-        <span className="hidden shrink-0 items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-2 text-xs text-muted-foreground sm:flex">
-          <span className="text-foreground">{selectedDay ? dayName(days, selectedDay) : ""}</span>
-          <span className="h-1 w-1 rounded-full bg-border" />
-          <Users className="h-3.5 w-3.5 text-[hsl(var(--blue))]" />{selectedTotal} მოთამაშე
-        </span>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background/40">
-          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
-        </span>
+        <span className="wp-stars" aria-hidden>{stars.slice(0, 6).map((p) => <Face key={p.pid} pid={p.pid} pro={p.pro} size={44} />)}</span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary"><ChevronDown className={cn("h-4 w-4 transition-transform duration-300", open && "rotate-180")} /></span>
       </button>
       <Fold open={open}>
-        <div className="planner-body space-y-5">
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="wp-body">
+          <div className="wp-days">
             {days.map((d) => {
-              const on = sp === d.sp;
+              const n = total(d.sp);
               return (
-                <button
-                  key={d.sp}
-                  type="button"
-                  onClick={() => setSp(d.sp)}
-                  aria-pressed={on}
-                  className={cn(
-                    "planner-day relative flex w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 transition-all",
-                    on ? "border-[hsl(var(--blue)/.42)] bg-[hsl(var(--blue)/.1)] text-foreground shadow-[0_6px_18px_rgba(37,99,235,.12)]" : "border-border/70 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/80",
-                  )}
-                >
-                  {d.today && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[hsl(var(--red))]" title="დღეს" />}
-                  <span className={cn("text-[10px]", on ? "font-semibold text-[hsl(var(--blue))]" : "text-muted-foreground")}>{dayName(days, d).split(" ")[0]}</span>
-                  <span className="text-xl font-bold leading-tight tabular">{dayOf(d)?.getUTCDate() ?? ""}</span>
-                  <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] tabular", on ? "bg-[hsl(var(--blue)/.14)] text-[hsl(var(--blue))]" : "bg-muted/60 text-muted-foreground")}><Users className="h-2.5 w-2.5" />{total(d.sp)}</span>
+                <button key={d.sp} type="button" onClick={() => setSp(d.sp)} aria-pressed={sp === d.sp} className="wp-day">
+                  <span className="wp-day-name">{dayName(days, d).split(" ")[0]}</span>
+                  <span className="score text-2xl leading-none">{dayOf(d)?.getUTCDate() ?? ""}</span>
+                  <span className="wp-day-bar" aria-hidden><i style={{ width: `${(n / busiest) * 100}%` }} /></span>
+                  <span className="text-xs tabular">{n} მოთ.</span>
                 </button>
               );
             })}
           </div>
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {data.matchups.map((m, i) => (
-              <MatchRow key={`${i}-${sp}`} away={m.away} home={m.home} sp={sp} />
-            ))}
+          <div className="wp-grid">
+            {data.matchups.map((m, i) => (focus === null || focus === i) && <MatchRow key={i} away={m.away} home={m.home} sp={sp} open={focus === i} onToggle={() => setFocus(focus === i ? null : i)} />)}
           </div>
-          <p className="flex items-start gap-2 border-t border-border/60 pt-4 text-[11px] leading-relaxed text-muted-foreground"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />დრო თბილისით. OUT, DTD, IR და SUSP მოთამაშეები მიმდინარე კვირის დარჩენილ პროგნოზში არ ითვლება; უკვე დაგროვილი ქულა რჩება.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">დრო თბილისით. OUT, DTD, IR და SUSP მოთამაშეები რაოდენობაში და დარჩენილ პროგნოზში არ ითვლება; უკვე დაგროვილი ქულა რჩება.</p>
         </div>
       </Fold>
     </section>

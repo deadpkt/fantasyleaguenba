@@ -402,10 +402,21 @@ export interface PlayerCard {
   outlook: string | null;
   news: { date: string | null; headline: string; story: string }[];
   projection: { avg: number; total: number; line: Record<string, number> | null } | null;
-  games: { sp: number; date: string | null; opp: string | null; fpts: number; line: StatLine }[];
+  games: { sp: number; date: string | null; opp: string | null; fpts: number; line: StatLine; home: boolean | null; won: boolean | null; score: string | null }[];
   upcoming: { sp: number; date: string | null; opp: string | null }[];
   drafts: { season: string; team: string; round: number; pick: number; n: number; total: number | null; avg: number | null; rank: number | null }[];
+  bio: { age: number | null; height: string | null; weight: string | null; born: string | null; birthplace: string | null; college: string | null; experience: string | null; draft: string | null; position: string | null } | null;
+  /** ადგილი მთელ NBA-ში */
+  ranks: { key: string; value: string; rank: number }[];
+  awards: { name: string; count: number; seasons: string[] }[];
+  career: Partial<Record<"averages" | "totals" | "miscellaneous", CareerTable>> | null;
   updated: string;
+}
+
+export interface CareerTable {
+  labels: string[];
+  rows: { season: string; team: string; stats: string[] }[];
+  total: string[];
 }
 
 /** /api/day: ერთი დღის შედეგები */
@@ -465,7 +476,7 @@ export interface LiveTeam {
   starters: LivePlayer[];
   bench: LivePlayer[];
   /** ამ კვირაში ითამაშა გუნდისთვის, მერე წავიდა (ტრეიდი/გაშვება): ქულა გუნდს რჩება */
-  departed?: { name: string; pid: number; points: number }[];
+  departed?: { name: string; pid: number; points: number; line?: StatLine | null }[];
 }
 
 /** NBA-ის ნამდვილი თამაში (ESPN scoreboard) */

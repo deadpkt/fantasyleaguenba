@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Flame, Handshake, Snowflake, Sparkles, Swords, TrendingDown, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Flame, Handshake, Snowflake, Sparkles, Swords, TrendingDown, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { clean, fmt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PlayedGame } from "@/types";
 import { TeamAvatar } from "@/components/league/team";
 import ShareButton from "@/components/league/ShareButton";
+import { useFans } from "@/lib/logos";
+import { nbaSurface, nbaTint } from "@/lib/nba";
+import "@/pages/season.css";
 
 type Award = { icon: LucideIcon; label: string; team: string; value: string; sub: string; color: string };
 
@@ -70,6 +73,7 @@ export function headline(games: PlayedGame[], week: number, live = false) {
 
 /** კვირის ტაბლო: ყველა გუნდი ამ კვირის ქულით, ზოლებით */
 function WeekBoard({ games }: { games: PlayedGame[] }) {
+  const fan = useFans();
   const rows = games
     .flatMap((g) => [
       { team: g.h, s: g.hs, won: g.hs > g.as },
@@ -78,21 +82,19 @@ function WeekBoard({ games }: { games: PlayedGame[] }) {
     .sort((a, b) => b.s - a.s);
   const max = Math.max(1, ...rows.map((r) => r.s));
   return (
-    <div className="space-y-2">
+    <div>
       {rows.map((r, i) => (
-        <div key={r.team} className="recap-rank-row flex items-center gap-3">
-          <span className="w-4 text-right text-xs text-muted-foreground tabular">{i + 1}</span>
-          <TeamAvatar name={r.team} size={26} badge={false} />
+        <div key={r.team} className="rc-rank">
+          <span className="score w-5 text-center text-muted-foreground">{i + 1}</span>
+          <TeamAvatar name={r.team} size={36} badge={false} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className={cn("truncate", r.won ? "font-medium" : "text-muted-foreground")}>{clean(r.team)}</span>
-              <span className="shrink-0 font-semibold tabular">{fmt(r.s)}</span>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="truncate text-sm font-semibold">{clean(r.team)}</span>
+              <span className="score text-lg leading-none">{fmt(r.s)}</span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className={cn("bar-fill h-full rounded-full", r.won ? "bg-win/70" : "bg-white/25")} style={{ width: `${(r.s / max) * 100}%`, animationDelay: `${i * 40}ms` }} />
-            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]"><div className="bar-fill h-full rounded-full" style={{ width: `${(r.s / max) * 100}%`, background: nbaTint(fan(r.team)) }} /></div>
           </div>
-          <span className={cn("w-5 text-center text-[11px] font-semibold", r.won ? "text-win" : "text-loss")}>{r.won ? "W" : "L"}</span>
+          <span className={cn("w-5 text-center text-sm font-bold", r.won ? "text-win" : "text-loss")}>{r.won ? "W" : "L"}</span>
         </div>
       ))}
     </div>
@@ -102,100 +104,95 @@ function WeekBoard({ games }: { games: PlayedGame[] }) {
 /** ერთი სეზონის რეპორტაჟი: კვირის არჩევა, სათაური, ჯილდოები, ტაბლო და შედეგები */
 export function RecapBoard({ label, games: all, liveWeek }: { label: string; games: PlayedGame[]; liveWeek?: number }) {
   const weeks = useMemo(() => [...new Set(all.map((g) => g.p))].sort((a, b) => a - b), [all]);
+  const fan = useFans();
   const [wk, setWk] = useState<number | null>(null);
   const week = wk ?? weeks[weeks.length - 1];
   const games = all.filter((g) => g.p === week);
   const list = awards(games, all.filter((g) => g.p === week - 1));
-  const wi = weeks.indexOf(week);
   const playoff = games.some((g) => g.po);
   const live = week === liveWeek;
 
+  const [mvp, ...rest] = list;
+  // არჩეული კვირა ზოლში ყოველთვის ჩანს
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = strip.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (on && strip.current) strip.current.scrollLeft = on.offsetLeft - strip.current.clientWidth / 2;
+  }, [week]);
+
   return (
-    <div className="recap-board space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-full border border-white/10 bg-card p-1">
-          <button type="button" aria-label="წინა კვირა" disabled={wi <= 0} onClick={() => setWk(weeks[wi - 1])} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="min-w-[92px] text-center text-sm font-semibold">
-            კვირა {week}
-            {playoff && <span className="ml-1.5 rounded bg-[hsl(var(--gold))]/15 px-1 text-[10px] text-gold">PO</span>}
-          </span>
-          <button type="button" aria-label="შემდეგი კვირა" disabled={wi >= weeks.length - 1} onClick={() => setWk(weeks[wi + 1])} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30">
-            <ChevronRight className="h-4 w-4" />
-          </button>
+    <div className="space-y-5">
+      <div className="flex items-center gap-3">
+        <div ref={strip} className="wk-strip" role="group" aria-label="კვირა">
+          {weeks.map((w) => (
+            <button key={w} type="button" aria-pressed={w === week} aria-label={`კვირა ${w}`} onClick={() => setWk(w)}>
+              {w}
+              {w === liveWeek && <i aria-hidden />}
+            </button>
+          ))}
         </div>
         <ShareButton title={`${label} · კვირა ${week}`} text={headline(games, week, live)} />
       </div>
 
-      {/* სათაური */}
-      <div key={`h${week}`} className="recap-headline pass-in rounded-2xl border border-white/[0.08] bg-card p-5 sm:p-8">
-        <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-          {label} · კვირა {week}
-          {live && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--red))]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[hsl(var(--red))]">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[hsl(var(--red))]" /> LIVE · წინასწარი
-            </span>
-          )}
+      {/* კვირის საუკეთესო */}
+      <section key={`h${week}`} className="rc-hero snow-ledge pass-in" style={{ background: nbaSurface(fan(mvp.team), 72) }}>
+        <div className="min-w-0">
+          <p className="text-sm text-white/85">კვირა {week}{playoff && ", პლეი-ოფი"}{live && ", ჯერ მიმდინარეობს"}</p>
+          <p className="rc-headline">{headline(games, week, live)}</p>
         </div>
-        <p className="mt-4 max-w-4xl text-xl font-semibold leading-relaxed tracking-tight sm:text-2xl">{headline(games, week, live)}</p>
-      </div>
+        <div className="rc-mvp">
+          <TeamAvatar name={mvp.team} size={84} badge={false} />
+          <div className="min-w-0">
+            <div className="text-sm text-white/85">{live ? "ლიდერი" : "კვირის MVP"}</div>
+            <div className="score text-6xl leading-none">{mvp.value}</div>
+            <div className="mt-2 truncate font-semibold">{clean(mvp.team)}</div>
+          </div>
+        </div>
+      </section>
 
-      {/* ჯილდოები */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {list.map((a) => {
-          const Icon = a.icon;
+      {/* შედეგები */}
+      <div className="rc-results">
+        {games.map((g) => {
+          const top = Math.max(1, g.hs, g.as);
           return (
-            <div key={a.label + week} className="recap-award pass-in space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-5">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full" style={{ background: `hsl(var(${a.color}) / 0.14)`, color: `hsl(var(${a.color}))` }}>
-                  <Icon className="h-3.5 w-3.5" />
-                </span>
-                {a.label}
-              </div>
-              <div className="flex min-w-0 items-center gap-2">
-                <TeamAvatar name={a.team} size={24} badge={false} />
-                <span className="truncate text-sm font-semibold">{clean(a.team)}</span>
-              </div>
-              <div className="recap-award-value text-2xl font-semibold tabular">{a.value}</div>
-              <div className="truncate text-xs text-muted-foreground">{a.sub}</div>
+            <div key={`${g.h}-${g.a}`} className="rounded-2xl bg-card p-4">
+              {([[g.h, g.hs, g.as], [g.a, g.as, g.hs]] as const).map(([n, s, o]) => (
+                <div key={n} className={cn("py-1.5", s < o && "text-muted-foreground")}>
+                  <div className="flex items-center gap-2.5">
+                    <TeamAvatar name={n} size={30} badge={false} />
+                    <span className={cn("min-w-0 flex-1 truncate text-sm", s > o && "font-semibold")}>{clean(n)}</span>
+                    <span className="score text-xl">{fmt(s)}</span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full" style={{ width: `${(s / top) * 100}%`, background: nbaTint(fan(n)), opacity: s < o ? 0.5 : 1 }} /></div>
+                </div>
+              ))}
+              <div className="mt-2 text-xs text-muted-foreground tabular">სხვაობა {fmt(Math.abs(g.hs - g.as))}</div>
             </div>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
-        {/* კვირის ტაბლო */}
-        <section className="recap-scoreboard space-y-5 rounded-2xl border border-white/[0.08] bg-card p-4 sm:p-6">
-          <h2 className="text-sm font-semibold">კვირის ტაბლო</h2>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+        <section className="rounded-2xl bg-card p-5 sm:p-6">
+          <h2 className="mb-2 text-lg font-bold tracking-tight">კვირის ტაბლო</h2>
           <WeekBoard games={games} />
         </section>
-
-        {/* შედეგები */}
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold">შედეგები</h2>
-          <div className="space-y-2">
-            {games.map((g, i) => {
-              const hw = g.hs > g.as;
-              return (
-                <div key={i} className="recap-result space-y-3 rounded-2xl border border-white/[0.08] bg-card p-4">
-                  {(
-                    [
-                      [g.h, g.hs, hw],
-                      [g.a, g.as, !hw && g.hs !== g.as],
-                    ] as const
-                  ).map(([n, s, w]) => (
-                    <div key={n} className="flex items-center gap-3">
-                      <span className="h-6 w-1 rounded-full" style={{ background: w ? "hsl(var(--win))" : "rgb(255 255 255 / 0.12)" }} />
-                      <TeamAvatar name={n} size={26} badge={false} />
-                      <span className={cn("flex-1 truncate text-sm", w ? "font-semibold" : "text-muted-foreground")}>{clean(n)}</span>
-                      <span className={cn("text-lg tabular", w ? "font-semibold" : "text-muted-foreground")}>{fmt(s)}</span>
-                    </div>
-                  ))}
+        <section className="rounded-2xl bg-card p-5 sm:p-6">
+          <h2 className="mb-2 text-lg font-bold tracking-tight">კვირის ამბები</h2>
+          {rest.map((a) => {
+            const Icon = a.icon;
+            return (
+              <div key={a.label} className="rc-story">
+                <TeamAvatar name={a.team} size={36} badge={false} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="h-3.5 w-3.5" style={{ color: `hsl(var(${a.color}))` }} />{a.label}</div>
+                  <div className="truncate text-sm font-semibold">{clean(a.team)}</div>
+                  <div className="truncate text-xs text-muted-foreground">{a.sub}</div>
                 </div>
-              );
-            })}
-          </div>
+                <span className="score shrink-0 text-xl">{a.value}</span>
+              </div>
+            );
+          })}
         </section>
       </div>
     </div>

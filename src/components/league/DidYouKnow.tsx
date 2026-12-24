@@ -138,7 +138,7 @@ export default function DidYouKnow() {
         <div className="flex items-center gap-4 p-5 sm:gap-6 sm:p-7">
           <div
             key={`i${i}`}
-            className="fact-in grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-3xl sm:h-16 sm:w-16 sm:text-4xl"
+            className="fact-in grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/[0.045] text-3xl sm:h-16 sm:w-16 sm:text-4xl"
           >
             {f.icon}
           </div>

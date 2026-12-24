@@ -103,7 +103,7 @@ export function WhoAmI({ teams, onLogin, hint }: { teams: T[]; onLogin?: (picks:
               )}
             >
               <TeamAvatar name={t.name} size={36} badge={false} />
-              <span className="w-full truncate text-[10px] text-muted-foreground">{clean(t.name)}</span>
+              <span className="w-full truncate text-[11px] text-muted-foreground">{clean(t.name)}</span>
             </button>
           ))}
         </div>
@@ -136,7 +136,7 @@ export function WhoAmI({ teams, onLogin, hint }: { teams: T[]; onLogin?: (picks:
 export function MeChip({ name, onLogout }: { name: string; onLogout?: () => void }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1 pr-3 text-sm">
+      <span className="flex items-center gap-2 rounded-full bg-white/[0.045] py-1 pl-1 pr-3 text-sm">
         <TeamAvatar name={name} size={24} badge={false} /> {clean(name)}
       </span>
       <Button

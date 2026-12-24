@@ -238,6 +238,9 @@ export function playoffOdds(data: LeagueData, sims = 6000): OddsRow[] {
     mean.set(k, expected);
     trends.set(k, n ? (recentAvg - seasonAvg) / Math.max(seasonAvg, 1) : 0);
   }
+  // მოკლე კვირაში ყველა ცოტას წერს, ამიტომ ფორმა ლიგის საერთო ცვლილებასთან შედარებით ითვლება
+  const drift = [...trends.values()].reduce((a, b) => a + b, 0) / Math.max(1, trends.size);
+  for (const [k, v] of trends) trends.set(k, v - drift);
   let seed = hash(`${data.current.label}|${data.current.schedule.map((g) => `${g.p}:${g.hs}:${g.as}:${g.done ? 1 : 0}`).join("|")}`) || 1;
   const random = () => {
     seed |= 0;

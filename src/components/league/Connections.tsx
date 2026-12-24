@@ -134,12 +134,12 @@ export default function Connections({ data, m, part }: { data: LeagueData; m: Ma
               className="conn-node group/n absolute -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${200 + i * 70}ms` }}
             >
-              <div className="rounded-full ring-2 ring-black transition-transform duration-200 group-hover/n:scale-125">
+              <div className="rounded-full ring-2 ring-[hsl(var(--card))] transition-transform duration-200 group-hover/n:scale-125">
                 <TeamAvatar name={p.o.team} size={38} badge={false} />
               </div>
               <span
                 className={cn(
-                  "absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1 font-mono text-[10px] tabular",
+                  "absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1 font-mono text-[11px] tabular",
                   p.w > p.l ? "text-win" : p.w < p.l ? "text-loss" : "text-muted-foreground",
                 )}
               >

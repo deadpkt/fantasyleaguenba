@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Plus, Search, Sparkles, UserPlus, X } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Check, Plus, Search } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean, fmt } from "@/lib/format";
 import { key, projectedWin } from "@/lib/season";
@@ -8,12 +8,14 @@ import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
 import type { Manager, RosterPlayer } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/layout/PageHeader";
-import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
+import { TeamAvatar } from "@/components/league/team";
 import Updated from "@/components/league/Updated";
 import SeasonOdds from "@/pages/Odds";
+import PlayerTile, { Face } from "@/components/league/PlayerTile";
+import { useFans } from "@/lib/logos";
+import { nbaSurface, nbaTint } from "@/lib/nba";
+import "./season.css";
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 const injuryLabel = (s: string | null) => (s ? s.replace(/_/g, " ") : "");
@@ -27,15 +29,13 @@ const ros = (s: string | null) => {
 };
 const rosValue = (p: RosterPlayer) => p.per_game * p.ros_games * ros(p.injury);
 
-function Section({ icon, title, sub, children, right }: { icon: React.ReactNode; title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
+function Section({ title, sub, children, right }: { title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="analysis-section space-y-4">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="analysis-heading flex items-center gap-2 text-lg font-semibold">
-            {icon} {title}
-          </h2>
-          {sub && <p className="max-w-3xl text-sm text-muted-foreground">{sub}</p>}
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+          {sub && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{sub}</p>}
         </div>
         {right}
       </div>
@@ -54,16 +54,16 @@ function MatchupPreview() {
   const week = pj?.week ?? data.current.week;
   const myName = data.managers.find((m) => m.tid === myTid)?.team;
   const isMine = (n: string) => !!myName && key(n) === key(myName);
+  const fan = useFans();
   const games = data.current.schedule.filter((g) => g.p === week);
   const team = (n: string) => Object.entries(pj?.teams ?? {}).find(([k]) => key(k) === key(n))?.[1];
 
   return (
     <Section
-      icon={<Sparkles className="h-5 w-5 text-muted-foreground" />}
       title={`კვირა ${week}: მატჩების პროგნოზი`}
       sub="ქულა ახლა, პროგნოზი კვირის ბოლოსთვის და ვინ ითამაშებს კიდევ. ითვლება მოთამაშეებით: საშუალო, ტრავმები, დარჩენილი თამაშები, 10 აქტიური სლოტი."
     >
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {games.map((g) => {
           const p = projectedWin(data, g.h, g.a) ?? 0.5;
           const sides = [
@@ -71,59 +71,62 @@ function MatchupPreview() {
             { n: g.a, t: team(g.a), m: managers.get(key(g.a)), pr: 1 - p },
           ];
           return (
-            <Card key={`${g.h}-${g.a}`} className="forecast-card">
-              <CardContent className="space-y-4 p-4 sm:p-5">
-                <div className="forecast-eyebrow">კვირის პროგნოზი <span>W{week}</span></div>
-                <div className="grid grid-cols-2 gap-3">
-                  {sides.map(({ n, t, pr }, i) => (
-                    <div key={n} className={cn("min-w-0", i === 1 && "text-right")}>
-                      <div className={cn("flex items-center gap-2", i === 1 && "flex-row-reverse")}>
-                        <TeamAvatar name={n} size={36} badge={false} />
-                        <div className="min-w-0">
-                          <div className={cn("truncate text-sm", isMine(n) ? "font-bold text-white" : "font-medium text-muted-foreground")}>{clean(n)}</div>
-                          <div className="text-[11px] text-muted-foreground">{t ? `${t.games_left} თამაში დარჩა` : ""}</div>
-                        </div>
-                      </div>
-                      <div className={cn("mt-2 text-3xl font-semibold tabular", pr >= 0.5 ? "text-foreground" : "text-muted-foreground")}>{percent(pr)}</div>
-                      {t && (
-                        <div className="text-xs text-muted-foreground tabular">
-                          ახლა {fmt(Math.round(t.so_far))} · პროგნოზი <b className="text-foreground">{fmt(Math.round(t.final))}</b>
-                        </div>
-                      )}
+            <article key={`${g.h}-${g.a}`} className="fc bg-card">
+              <div className="fc-duo">
+                {sides.map(({ n, pr }, i) => (
+                  <div key={n} className={cn("fc-half", i === 1 && "is-right")} style={{ background: nbaSurface(i === 1 && fan(g.h) === fan(g.a) ? null : fan(n), 72) }}>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <TeamAvatar name={n} size={40} badge={false} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{clean(n)}</span>
+                        {isMine(n) && <span className="block text-xs text-white/80">შენი გუნდი</span>}
+                      </span>
+                    </span>
+                    <span className={cn("score fc-pct", pr < 0.5 && "opacity-60")}>{percent(pr)}</span>
+                  </div>
+                ))}
+              </div>
+              <dl className="fc-lines tabular">
+                {(
+                  [
+                    ["ახლა", (t) => fmt(Math.round(t.so_far)), (t) => t.so_far],
+                    ["პროგნოზი", (t) => fmt(Math.round(t.final)), (t) => t.final],
+                    ["დარჩა თამაში", (t) => String(t.games_left), (t) => t.games_left],
+                  ] as [string, (t: NonNullable<ReturnType<typeof team>>) => string, (t: NonNullable<ReturnType<typeof team>>) => number][]
+                ).map(([label, text, num]) => {
+                  const [a, b] = [sides[0].t, sides[1].t];
+                  if (!a || !b) return null;
+                  return (
+                    <div key={label}>
+                      <dd className={cn(num(a) >= num(b) && "is-ahead")}>{text(a)}</dd>
+                      <dt>{label}</dt>
+                      <dd className={cn("text-right", num(b) >= num(a) && "is-ahead")}>{text(b)}</dd>
                     </div>
-                  ))}
-                </div>
-                <div className="flex h-1 overflow-hidden rounded-full bg-white/10">
-                  <div className="bg-[hsl(var(--red))] transition-all duration-700" style={{ width: `${p * 100}%` }} />
-                  <div className="w-0.5 bg-card" />
-                  <div className="flex-1 bg-[hsl(var(--blue))]" />
-                </div>
-                {/* ვინ მოიტანს დარჩენილ ქულებს */}
-                <div className="grid grid-cols-2 gap-3">
-                  {sides.map(({ n, m }, i) => {
-                    const top = [...(m?.roster ?? [])]
-                      .filter((x) => x.week_left > 0)
-                      .sort((a, b) => b.week_expected - a.week_expected)
-                      .slice(0, 3);
-                    return (
-                      <div key={n} className="space-y-1">
-                        <div className={cn("text-[11px] text-muted-foreground", i === 1 && "text-right")}>მთავარი დარჩენილი</div>
-                        {top.length === 0 && <div className={cn("text-xs text-muted-foreground", i === 1 && "text-right")}>თამაშები დასრულდა</div>}
-                        {top.map((x) => (
-                          <div key={x.pid} className={cn("flex items-center gap-1.5 text-xs", i === 1 && "flex-row-reverse text-right")}>
-                            <PlayerPhoto pid={x.pid} className="h-6 w-6 shrink-0 rounded-full bg-muted object-cover" />
-                            <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                            <span className="shrink-0 text-muted-foreground tabular" title={`${x.week_left} თამაში × ${x.per_game} ქულა`}>
-                              {x.week_left}×{Math.round(x.per_game)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
+                  );
+                })}
+              </dl>
+              {/* ვინ მოიტანს დარჩენილ ქულებს */}
+              <div className="fc-players">
+                {sides.map(({ n, m }, i) => {
+                  const top = [...(m?.roster ?? [])].filter((x) => x.week_left > 0).sort((a, b) => b.week_expected - a.week_expected).slice(0, 3);
+                  return (
+                    <div key={n} className={cn("min-w-0", i === 1 && "is-right")}>
+                      <div className="mb-2 text-xs text-muted-foreground">ვისი იმედი აქვს</div>
+                      {top.length === 0 && <div className="text-sm text-muted-foreground">თამაშები დასრულდა</div>}
+                      {top.map((x) => (
+                        <Link key={x.pid} to={`/player/${x.pid}`} className="fc-player" title={`${x.week_left} თამაში × ${x.per_game} ქულა`}>
+                          <Face pid={x.pid} pro={x.pro} size={34} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{x.name.split(" ").slice(1).join(" ") || x.name}</span>
+                            <span className="block text-xs text-muted-foreground tabular">{x.week_left} თამაში, +{Math.round(x.week_expected)}</span>
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </article>
           );
         })}
       </div>
@@ -135,6 +138,7 @@ function MatchupPreview() {
 
 function GamesLeft() {
   const data = useData();
+  const fan = useFans();
   const rows = Object.entries(data.projections?.teams ?? {})
     .map(([n, t]) => ({ n, ...t }))
     .sort((a, b) => b.games_left - a.games_left);
@@ -142,7 +146,6 @@ function GamesLeft() {
   const max = Math.max(1, ...rows.map((r) => r.games_left));
   return (
     <Section
-      icon={<CalendarDays className="h-5 w-5 text-muted-foreground" />}
       title="ვის რამდენი თამაში დარჩა ამ კვირაში"
       sub="ითვლება მხოლოდ ის თამაშები, რომლებიც 10 აქტიურ სლოტში მოხვდება. მარჯვნივ: მოსალოდნელი ქულა კვირის ბოლომდე."
     >
@@ -151,11 +154,11 @@ function GamesLeft() {
           {rows.map((r) => (
             <div key={r.n} className="remaining-row grid grid-cols-[minmax(0,180px)_1fr_auto] items-center gap-3 text-sm">
               <span className="flex min-w-0 items-center gap-2">
-                <TeamAvatar name={r.n} size={22} badge={false} />
+                <TeamAvatar name={r.n} size={30} badge={false} />
                 <span className="truncate">{clean(r.n)}</span>
               </span>
               <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
-                <div className="bar-fill h-full origin-left rounded-full bg-[hsl(var(--blue))]" style={{ width: `${(r.games_left / max) * 100}%` }} />
+                <div className="bar-fill h-full origin-left rounded-full" style={{ width: `${(r.games_left / max) * 100}%`, background: nbaTint(fan(r.n)) }} />
               </div>
               <span className="w-28 text-right text-xs text-muted-foreground tabular">
                 <b className="text-foreground">{r.games_left}</b> თამაში · +{fmt(Math.round(r.remaining))}
@@ -180,12 +183,11 @@ function WaiverWatch() {
     .slice(0, 12);
   return (
     <Section
-      icon={<UserPlus className="h-5 w-5 text-muted-foreground" />}
       title="თავისუფალი აგენტები"
       sub={mode === "week" ? "ვინ მოიტანს ყველაზე მეტს ამ კვირის დარჩენილ თამაშებში." : "ვისაც ყველაზე მაღალი ქულა აქვს თამაშზე."}
       right={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
+          <div className="flex rounded-full bg-card p-1">
             {(
               [
                 ["week", "ამ კვირისთვის"],
@@ -196,45 +198,32 @@ function WaiverWatch() {
                 key={v}
                 type="button"
                 onClick={() => setMode(v)}
-                className={cn("rounded-md px-3 py-1.5 text-xs transition-colors", mode === v ? "bg-white text-black" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded-full px-3.5 py-1.5 text-sm transition-colors", mode === v ? "bg-secondary font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {l}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+          <label className="flex items-center gap-2 rounded-full bg-card px-4 py-2.5">
             <Search className="h-4 w-4 text-muted-foreground" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="თავისუფალი აგენტის ძებნა" placeholder="ძებნა" className="w-32 bg-transparent text-sm outline-none" />
           </label>
         </div>
       }
     >
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
+      {shown.length === 0 && <p className="rounded-2xl bg-card p-5 text-sm text-muted-foreground">ასეთი თავისუფალი აგენტი ვერ მოიძებნა.</p>}
+      <div className="tile-grid">
         {shown.map((p, i) => (
-          <Card key={p.pid} className="waiver-card">
-            <CardContent className="flex items-center gap-3 p-3">
-              <span className="w-5 text-xs text-muted-foreground">{i + 1}</span>
-              <PlayerPhoto pid={p.pid} className="h-10 w-10 rounded-full border bg-muted object-cover" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{p.name}</div>
-                <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                  {p.pos} · {p.pro}
-                  {p.injury && (
-                    <Badge variant="loss" className="px-1 py-0 text-[9px]">
-                      {injuryLabel(p.injury)}
-                    </Badge>
-                  )}
-                </div>
-                <div className="text-[11px] text-muted-foreground">
-                  {p.week_left} თამაში ამ კვირაში · {p.gp} ნათამაშები
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-semibold tabular">{mode === "week" ? fmt(p.week_expected) : p.per_game.toFixed(1)}</div>
-                <div className="text-[10px] text-muted-foreground">{mode === "week" ? "კვირაში" : "თამაშზე"}</div>
-              </div>
-            </CardContent>
-          </Card>
+          <PlayerTile
+            key={p.pid}
+            pid={p.pid}
+            name={p.name}
+            pro={p.pro}
+            rank={i + 1}
+            value={mode === "week" ? fmt(p.week_expected) : p.per_game.toFixed(1)}
+            label={mode === "week" ? "ამ კვირაში" : "თამაშზე"}
+            note={<>{p.pos}, დარჩა {p.week_left} თამ.{p.injury && <b className="ml-1.5 text-loss">{injuryLabel(p.injury)}</b>}</>}
+          />
         ))}
       </div>
     </Section>
@@ -243,76 +232,37 @@ function WaiverWatch() {
 
 /* ───────── ტრეიდის ანალიზი ───────── */
 
-const selectClass = "w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py-2 text-sm";
-
-function TradeSide({
-  managers,
-  team,
-  picked,
-  onTeam,
-  onToggle,
-}: {
-  managers: Manager[];
-  team: number;
-  picked: number[];
-  onTeam: (v: number) => void;
-  onToggle: (pid: number) => void;
-}) {
+function TradeSide({ managers, team, picked, onTeam, onToggle }: { managers: Manager[]; team: number; picked: number[]; onTeam: (v: number) => void; onToggle: (pid: number) => void }) {
   const m = managers[team];
-  const [adding, setAdding] = useState("");
-  const chosen = (m?.roster ?? []).filter((p) => picked.includes(p.pid));
+  const roster = [...(m?.roster ?? [])].sort((a, b) => rosValue(b) - rosValue(a));
   return (
-    <div className="space-y-2">
-      <select className={selectClass} value={team} onChange={(e) => onTeam(Number(e.target.value))}>
-        {managers.map((x, i) => (
-          <option key={x.tid} value={i}>
-            {clean(x.team)}
-          </option>
-        ))}
-      </select>
-      <div className="flex gap-2">
-        <select className={selectClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
-          <option value="">აირჩიე მოთამაშე…</option>
-          {m?.roster
-            .filter((p) => !picked.includes(p.pid))
-            .map((p) => (
-              <option key={p.pid} value={p.pid}>
-                {p.name} ({p.per_game.toFixed(1)})
-              </option>
-            ))}
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="flex items-center gap-3 p-4 text-white" style={{ background: nbaSurface(m?.fan, 72) }}>
+        {m && <TeamAvatar name={m.team} size={44} badge={false} />}
+        <select aria-label="გუნდი" className="trade-select" value={team} onChange={(e) => onTeam(Number(e.target.value))}>
+          {managers.map((x, i) => <option key={x.tid} value={i}>{clean(x.team)}</option>)}
         </select>
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          className="shrink-0 bg-transparent"
-          disabled={!adding || picked.length >= 3}
-          onClick={() => {
-            onToggle(Number(adding));
-            setAdding("");
-          }}
-          aria-label="დამატება"
-        >
-          <Plus />
-        </Button>
+        <span className="shrink-0 text-sm tabular">{picked.length}/3</span>
       </div>
-      {chosen.map((p) => (
-        <div key={p.pid} className="flex items-center gap-2 rounded-lg bg-white/[0.03] p-2">
-          <PlayerPhoto pid={p.pid} className="h-8 w-8 rounded-full bg-muted object-cover" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm">{p.name}</div>
-            <div className="text-[11px] text-muted-foreground">
-              {p.per_game.toFixed(1)} თამაშზე · {p.ros_games} თამაში დარჩა{p.injury ? ` · ${injuryLabel(p.injury)}` : ""}
-            </div>
-          </div>
-          <span className="text-xs text-muted-foreground tabular" title="მოსალოდნელი ქულა სეზონის ბოლომდე">
-            {fmt(rosValue(p))}
-          </span>
-          <button type="button" onClick={() => onToggle(p.pid)} className="rounded p-1 text-muted-foreground hover:text-loss" aria-label="წაშლა">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ))}
+      <div className="trade-roster">
+        {roster.map((p) => {
+          const on = picked.includes(p.pid);
+          return (
+            <button key={p.pid} type="button" aria-pressed={on} disabled={!on && picked.length >= 3} onClick={() => onToggle(p.pid)} className="trade-pick">
+              <Face pid={p.pid} pro={p.pro} size={40} />
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-sm font-medium">{p.name}</span>
+                <span className="block truncate text-xs text-muted-foreground tabular">
+                  {p.per_game.toFixed(1)} თამაშზე, დარჩა {p.ros_games}
+                  {p.injury && <b className="ml-1.5 text-loss">{injuryLabel(p.injury)}</b>}
+                </span>
+              </span>
+              <span className="score text-base" title="მოსალოდნელი ქულა სეზონის ბოლომდე">{fmt(Math.round(rosValue(p)))}</span>
+              <span className="trade-check" aria-hidden>{on ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -338,62 +288,35 @@ function TradeAnalyzer() {
 
   return (
     <Section
-      icon={<ArrowLeftRight className="h-5 w-5 text-muted-foreground" />}
       title="ტრეიდის ანალიზი"
       sub="თითო მხარეს 3 მოთამაშემდე. ფასდება დარჩენილი სეზონის მოსალოდნელი ქულით: ქულა თამაშზე × დარჩენილი თამაშები, ტრავმის გათვალისწინებით."
     >
-      <Card>
-        <CardContent className="grid gap-4 p-4 md:grid-cols-[1fr_auto_1fr]">
-          <TradeSide
-            managers={managers}
-            team={a}
-            picked={pa}
-            onTeam={(v) => {
-              setA(v);
-              setPa([]);
-            }}
-            onToggle={toggle(setPa)}
-          />
-          <div className="grid place-items-center">
-            <ArrowLeftRight className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <TradeSide
-            managers={managers}
-            team={b}
-            picked={pb}
-            onTeam={(v) => {
-              setB(v);
-              setPb([]);
-            }}
-            onToggle={toggle(setPb)}
-          />
-          <div className="md:col-span-3">
-            {!give.length || !get.length ? (
-              <p className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-center text-sm text-muted-foreground">აირჩიე მოთამაშეები ორივე მხრიდან.</p>
-            ) : (
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                <div className="mb-2 flex justify-between text-xs text-muted-foreground">
-                  <span>{clean(A.team)} იღებს</span>
-                  <span>{clean(B.team)} იღებს</span>
-                </div>
-                <div className="flex h-2.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="bg-[hsl(var(--red))] transition-all duration-500" style={{ width: `${share * 100}%` }} />
-                  <div className="w-0.5 bg-black" />
-                  <div className="flex-1 bg-[hsl(var(--blue))]" />
-                </div>
-                <p className="mt-3 text-center text-sm">
-                  {Math.abs(delta) < 150
-                    ? `თითქმის თანაბარი ტრეიდია: სხვაობა ${fmt(Math.abs(delta))} ქულა სეზონის ბოლომდე.`
-                    : `${clean(delta > 0 ? A.team : B.team)} იგებს დაახლოებით ${fmt(Math.abs(delta))} ქულას სეზონის ბოლომდე (${Math.abs(perGame).toFixed(1)} ქულა თამაშზე).`}
-                </p>
-                {give.length !== get.length && (
-                  <p className="mt-1 text-center text-xs text-muted-foreground">მოთამაშეების რაოდენობა განსხვავდება: ვინც მეტს იღებს, როსტერიდან ვინმე უნდა გაუშვას.</p>
-                )}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <div className="rounded-2xl bg-card p-5 sm:p-6" aria-live="polite">
+        {!give.length || !get.length ? (
+          <p className="text-sm text-muted-foreground">მონიშნე მოთამაშეები ორივე გუნდში და აქ გამოჩნდება, ვინ იგებს ტრეიდს.</p>
+        ) : (
+          <>
+            <p className="text-lg font-semibold leading-snug sm:text-xl">
+              {Math.abs(delta) < 150
+                ? `თითქმის თანაბარი ტრეიდია: სხვაობა ${fmt(Math.round(Math.abs(delta)))} ქულა სეზონის ბოლომდე.`
+                : `${clean(delta > 0 ? A.team : B.team)} იგებს დაახლოებით ${fmt(Math.round(Math.abs(delta)))} ქულას სეზონის ბოლომდე (${Math.abs(perGame).toFixed(1)} ქულა თამაშზე).`}
+            </p>
+            <div className="mt-4 flex h-2.5 gap-[3px] overflow-hidden rounded-full">
+              <div className="transition-all duration-500" style={{ width: `${share * 100}%`, background: nbaTint(A.fan) }} />
+              <div className="flex-1" style={{ background: nbaTint(B.fan === A.fan ? null : B.fan) }} />
+            </div>
+            <div className="mt-2 flex justify-between text-sm text-muted-foreground tabular">
+              <span>{clean(A.team)} იღებს {fmt(Math.round(sum(get, rosValue)))}</span>
+              <span className="text-right">{clean(B.team)} იღებს {fmt(Math.round(sum(give, rosValue)))}</span>
+            </div>
+            {give.length !== get.length && <p className="mt-3 text-sm text-muted-foreground">მოთამაშეების რაოდენობა განსხვავდება: ვინც მეტს იღებს, როსტერიდან ვინმე უნდა გაუშვას.</p>}
+          </>
+        )}
+      </div>
+      <div className="grid gap-5 md:grid-cols-2">
+        <TradeSide managers={managers} team={a} picked={pa} onTeam={(v) => { setA(v); setPa([]); }} onToggle={toggle(setPa)} />
+        <TradeSide managers={managers} team={b} picked={pb} onTeam={(v) => { setB(v); setPb([]); }} onToggle={toggle(setPb)} />
+      </div>
     </Section>
   );
 }

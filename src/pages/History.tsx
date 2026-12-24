@@ -45,7 +45,7 @@ export default function History() {
             <CardContent className="flex items-center gap-3 p-4 sm:p-5">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.035]"><Icon className={cn("h-5 w-5", color)} /></span>
               <span className="min-w-0">
-                <span className="block text-[10px] text-muted-foreground sm:text-xs">{label}</span>
+                <span className="block text-[11px] text-muted-foreground sm:text-xs">{label}</span>
                 <span className={cn("block text-2xl font-semibold leading-tight tabular", color)}>{value}</span>
                 {row && <span className="block truncate text-[11px] text-muted-foreground">{clean(row.team)}</span>}
               </span>

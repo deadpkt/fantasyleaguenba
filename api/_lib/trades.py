@@ -20,20 +20,20 @@ def _review_hours(league):
 
 
 def current(league):
-    """ტრეიდები + სტატუსი: pending = მიღებულია, მაგრამ ESPN-ს მოთამაშეები ჯერ არ გადაუტანია
-    (განხილვის პერიოდი). process_at = როდის გადაიტანს დაახლოებით."""
+    """დასრულებული ტრეიდები (ESPN 244) და ისინი, რომლებიც ახლა განხილვაშია (224, ვადა ჯერ არ გასულა).
+    განხილვის ვადის მერე 244-ის გარეშე დარჩენილი ტრეიდი არ შედგა (ვეტო ან გაუქმება) და არ ჩანს."""
     out = _current(league)
-    if not out:
+    review = [t for t in out if t.get("pending")]
+    if not review:
         return out
-    owner = {int(p.playerId): _name(t) for t in league.teams for p in (getattr(t, "roster", None) or [])}
-    hours = _review_hours(league)
-    for tr in out:
-        still = any(g.get("pid") and owner.get(int(g["pid"])) == side["team"] for side in tr["sides"] for g in side["gives"])
-        tr["pending"] = still
-        if still and hours:
-            at = datetime.datetime.fromisoformat(tr["date"]) + datetime.timedelta(hours=hours)
-            tr["process_at"] = at.isoformat()
-    return out
+    hours = _review_hours(league) or 24
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for tr in review:
+        at = datetime.datetime.fromisoformat(tr["date"]) + datetime.timedelta(hours=hours)
+        tr["process_at"] = at.isoformat()
+        # ESPN დამუშავებას ხანდახან ცოტათი აგვიანებს
+        tr["expired"] = now > at + datetime.timedelta(hours=1)
+    return [{k: v for k, v in t.items() if k != "expired"} for t in out if not t.get("expired")]
 
 
 def _current(league):
@@ -62,10 +62,16 @@ def _current(league):
         out, seen = [], set()
         for topic in data.get("topics", []):
             messages = [m for m in topic.get("messages", []) if m.get("messageTypeId") in (224, 244)]
-            signature = tuple(sorted((int(m.get("from", 0)), int(m.get("to", 0)), int(m.get("targetId", 0))) for m in messages))
-            if not messages or signature in seen:
+            if not messages:
                 continue
-            seen.add(signature)
+            signature = tuple(sorted((int(m.get("from", 0)), int(m.get("to", 0)), int(m.get("targetId", 0))) for m in messages))
+            done = any(m["messageTypeId"] == 244 for m in messages)
+            # სია უახლესით იწყება: 224-ს თუ მერე 244 მოჰყვა, ის უკვე დათვლილია
+            if done:
+                seen.add(signature)
+            elif signature in seen:
+                seen.discard(signature)
+                continue
             sides = {}
             for message in messages:
                 source = int(message.get("from", 0))
@@ -81,7 +87,7 @@ def _current(league):
             if len(sides) >= 2:
                 stamp = topic.get("date") or messages[0].get("date")
                 out.append({"date": datetime.datetime.fromtimestamp(stamp / 1000, datetime.timezone.utc).isoformat(),
-                            "sides": list(sides.values())})
+                            "sides": list(sides.values()), "pending": not done})
         if out:
             return out
     except Exception:

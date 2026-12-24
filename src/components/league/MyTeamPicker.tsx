@@ -24,7 +24,7 @@ export function TeamChoices({ data, onPick, compact }: { data: LeagueData; onPic
             className={cn(
               "flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
               on ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
-              !compact && "border border-white/[0.08]",
+              !compact && "bg-white/[0.045]",
             )}
           >
             <TeamAvatar name={m.team} size={26} badge={false} />
@@ -70,7 +70,7 @@ export default function MyTeamPicker({ data }: { data?: LeagueData }) {
         <ChevronDown className={cn("hidden h-3.5 w-3.5 transition-transform xl:block", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-white/10 bg-zinc-950 p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] animate-in fade-in slide-in-from-top-1">
+        <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-white/10 bg-secondary p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] animate-in fade-in slide-in-from-top-1">
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
             <span className="text-xs font-medium text-muted-foreground">ჩემი გუნდი</span>
             {team && (

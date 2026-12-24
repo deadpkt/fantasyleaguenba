@@ -237,7 +237,7 @@ function PollCard({ p, me, names, onChange }: { p: Poll; me: Me | null; names: R
                 </span>
                 <span className="flex -space-x-1.5">
                   {who.map((t) => (
-                    <span key={t} title={clean(names[t] ?? "")} className="rounded-full ring-2 ring-black">
+                    <span key={t} title={clean(names[t] ?? "")} className="rounded-full ring-2 ring-[hsl(var(--card))]">
                       <TeamAvatar name={names[t] ?? "?"} size={20} badge={false} />
                     </span>
                   ))}

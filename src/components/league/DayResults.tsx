@@ -7,7 +7,8 @@ import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
+import { TeamAvatar } from "@/components/league/team";
+import PlayerTile, { Face } from "@/components/league/PlayerTile";
 
 const WEEKDAY = ["კვირა", "ორშაბათი", "სამშაბათი", "ოთხშაბათი", "ხუთშაბათი", "პარასკევი", "შაბათი"];
 const MONTH = ["იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"];
@@ -35,7 +36,7 @@ export function useDay(sp: number | null, refreshMs = 0) {
 export function DayPicker({ data, onChange }: { data: DayData; onChange: (sp: number) => void }) {
   const first = data.days[0]?.sp ?? data.sp;
   const last = data.days[data.days.length - 1]?.sp ?? data.sp;
-  const arrow = "grid h-[3.25rem] w-8 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-card text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30";
+  const arrow = "grid h-[3.25rem] w-8 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30";
   return (
     <div className="flex items-center gap-1.5">
       <button type="button" aria-label="წინა კვირა" disabled={first <= 1} onClick={() => onChange(first - 1)} className={arrow}>
@@ -52,7 +53,7 @@ export function DayPicker({ data, onChange }: { data: DayData; onChange: (sp: nu
               onClick={() => onChange(d.sp)}
               className={cn(
                 "flex h-[3.25rem] min-w-[3.75rem] flex-1 shrink-0 flex-col items-center justify-center rounded-xl border transition-colors",
-                on ? "border-white bg-white text-black" : "border-white/[0.08] bg-card hover:border-white/20",
+                on ? "border-transparent bg-foreground text-background" : "border-transparent bg-card hover:bg-accent",
               )}
             >
               <span className={cn("text-[11px]", !on && "text-muted-foreground")}>{dayLabel(d.sp, data.today, d.date, true)}</span>
@@ -87,8 +88,8 @@ function Table({ rows, myTid }: { rows: Row[]; myTid: number | null }) {
   const col = COLS.find((c) => c.id === sort) ?? COLS[0];
   const sorted = [...rows].sort((a, b) => col.get(b) - col.get(a) || b.points - a.points);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-card">
-      <table className="w-full min-w-[760px] text-sm tabular">
+    <div className="league-table-shell overflow-x-auto rounded-2xl bg-card">
+      <table className="league-data-table st-table w-full min-w-[860px] text-sm tabular">
         <thead className="border-b border-white/[0.08]">
           <tr className="text-[11px] text-muted-foreground">
             <th className="sticky left-0 z-10 bg-card py-2.5 pl-3 text-left font-medium sm:pl-4">მოთამაშე</th>
@@ -108,20 +109,20 @@ function Table({ rows, myTid }: { rows: Row[]; myTid: number | null }) {
           {sorted.map((r, i) => {
             const bench = r.slot === "BE" || r.slot === "IR";
             return (
-              <tr key={`${r.pid}-${r.tid}`} className={cn("border-b border-white/[0.05] last:border-0", r.tid === myTid && myTid != null && "[&>td]:bg-zinc-900")}>
+              <tr key={`${r.pid}-${r.tid}`} className={cn("border-b border-white/[0.05] last:border-0", r.tid === myTid && myTid != null && "[&>td]:bg-secondary")}>
                 <td className="sticky left-0 z-10 bg-card py-2 pl-3 pr-3 sm:pl-4">
                   <Link to={`/player/${r.pid}`} className="flex min-w-0 items-center gap-2.5">
-                    <span className={cn("w-4 shrink-0 text-right text-xs", i < 3 ? "text-gold" : "text-muted-foreground")}>{i + 1}</span>
-                    <PlayerPhoto pid={r.pid} className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" />
+                    <span className={"score w-5 shrink-0 text-center text-muted-foreground"}>{i + 1}</span>
+                    <Face pid={r.pid} pro={r.pro} size={38} />
                     <span className="min-w-0">
-                      <span className="block max-w-[7.5rem] truncate text-[13px] font-medium hover:underline sm:max-w-[11rem]">
+                      <span className="block max-w-[7.5rem] truncate text-sm font-semibold hover:underline sm:max-w-[11rem]">
                         {r.status === "live" && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[hsl(var(--red))] align-middle" />}
                         {r.name}
                       </span>
-                      <span className="flex max-w-[7.5rem] items-center gap-1 text-[10px] text-muted-foreground sm:max-w-[11rem]">
+                      <span className="flex max-w-[7.5rem] items-center gap-1 text-[11px] text-muted-foreground sm:max-w-[11rem]">
                         <TeamAvatar name={r.team} size={12} badge={false} />
                         <span className="truncate">{clean(r.team)}</span>
-                        {bench && <span className="shrink-0 rounded bg-white/10 px-0.5 text-[9px]">სკამი</span>}
+                        {bench && <span className="shrink-0 rounded bg-white/10 px-0.5 text-[11px]">სკამი</span>}
                       </span>
                     </span>
                   </Link>
@@ -172,7 +173,7 @@ export default function DayResults({ league }: { league: LeagueData }) {
 
   const all: Row[] = data.matchups.flatMap((m) => [m.home, m.away]).flatMap((t) => t.players.filter((p) => p.played).map((p) => ({ ...p, team: t.name, tid: t.tid })));
   const rows = all.filter((r) => (owner === "all" ? true : owner === "mine" ? r.tid === myTid : String(r.tid) === owner));
-  const top = [...all].filter((r) => r.slot !== "BE" && r.slot !== "IR").sort((a, b) => b.points - a.points).slice(0, 3);
+  const top = [...all].filter((r) => r.slot !== "BE" && r.slot !== "IR").sort((a, b) => b.points - a.points).slice(0, 6);
   const inProgress = !data.done && all.some((r) => r.status === "live");
   const date = data.days.find((d) => d.sp === data.sp)?.date;
 
@@ -195,46 +196,25 @@ export default function DayResults({ league }: { league: LeagueData }) {
       ) : (
         <>
           {/* დღის საუკეთესოები */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="tile-row">
             {top.map((p, i) => (
-              <Link key={p.pid} to={`/player/${p.pid}`} className="stat-podium flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-card p-4 transition-colors hover:border-white/20">
-                <span className="relative shrink-0">
-                  <PlayerPhoto pid={p.pid} className="h-14 w-14 rounded-full bg-muted object-cover" />
-                  <span className={cn("absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-semibold", i === 0 ? "bg-[hsl(var(--gold))] text-black" : "bg-zinc-800 text-foreground")}>{i + 1}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{p.name}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {p.line?.PTS} PTS · {p.line?.REB} REB · {p.line?.AST} AST
-                  </span>
-                  <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <TeamAvatar name={p.team} size={13} badge={false} />
-                    <span className="truncate">{clean(p.team)}</span>
-                  </span>
-                </span>
-                <span className="text-2xl font-semibold tabular">{pts(p.points)}</span>
-              </Link>
+              <PlayerTile key={p.pid} pid={p.pid} name={p.name} pro={p.pro} owner={p.team} rank={i + 1} value={pts(p.points)} label="ქულა" note={`${p.line?.PTS ?? 0} PTS · ${p.line?.REB ?? 0} REB · ${p.line?.AST ?? 0} AST`} />
             ))}
           </div>
 
           {/* მატჩაფები ამ დღეს */}
           <section className="space-y-2.5">
-            <h3 className="text-sm font-semibold">მატჩაფები ამ დღეს</h3>
+            <h3 className="text-lg font-bold">მატჩაფები ამ დღეს</h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {data.matchups.map((m, i) => (
-                <div key={i} className="space-y-1.5 rounded-2xl border border-white/[0.08] bg-card p-3">
-                  {[m.away, m.home].map((t, k) => {
-                    const other = k === 0 ? m.home : m.away;
-                    const lead = t.total >= other.total;
-                    return (
-                      <div key={t.name} className="flex items-center gap-2">
-                        <span className="h-5 w-0.5 shrink-0 rounded-full" style={{ background: lead ? "hsl(var(--win))" : "rgb(255 255 255 / 0.12)" }} />
-                        <TeamAvatar name={t.name} size={20} badge={false} />
-                        <span className={cn("min-w-0 flex-1 truncate text-[13px]", lead ? "font-medium" : "text-muted-foreground")}>{clean(t.name)}</span>
-                        <span className={cn("font-semibold tabular", !lead && "text-muted-foreground")}>{pts(t.total)}</span>
-                      </div>
-                    );
-                  })}
+                <div key={i} className="score-tile">
+                  {[m.away, m.home].map((t, k) => (
+                    <span key={t.name} className={cn("score-tile-row", t.total >= (k === 0 ? m.home : m.away).total && "is-lead")}>
+                      <TeamAvatar name={t.name} size={24} badge={false} />
+                      <span className="min-w-0 flex-1 truncate">{clean(t.name)}</span>
+                      <span className="score">{pts(t.total)}</span>
+                    </span>
+                  ))}
                 </div>
               ))}
             </div>
@@ -243,10 +223,10 @@ export default function DayResults({ league }: { league: LeagueData }) {
           {/* ყველა მოთამაშე */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">
+              <h3 className="text-lg font-bold">
                 ყველა მოთამაშე <span className="font-normal text-muted-foreground tabular">{rows.length}</span>
               </h3>
-              <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="გუნდი" className="rounded-full border border-white/10 bg-zinc-950 px-3 py-1.5 text-sm">
+              <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="გუნდი" className="field">
                 <option value="all">ყველა გუნდი</option>
                 {myTid != null && <option value="mine">ჩემი გუნდი</option>}
                 {league.managers.map((m) => (
