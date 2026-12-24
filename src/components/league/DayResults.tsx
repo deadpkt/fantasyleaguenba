@@ -33,7 +33,7 @@ export function useDay(sp: number | null, refreshMs = 0) {
 }
 
 /** დღეების გადამრთველი: კვირის დღეები და ისრები წინა/შემდეგი კვირებისთვის */
-export function DayPicker({ data, onChange }: { data: DayData; onChange: (sp: number) => void }) {
+export function DayPicker({ data, onChange, last: max = data.today }: { data: DayData; onChange: (sp: number) => void; last?: number }) {
   const first = data.days[0]?.sp ?? data.sp;
   const last = data.days[data.days.length - 1]?.sp ?? data.sp;
   const arrow = "grid h-[3.25rem] w-8 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30";
@@ -62,7 +62,7 @@ export function DayPicker({ data, onChange }: { data: DayData; onChange: (sp: nu
           );
         })}
       </div>
-      <button type="button" aria-label="შემდეგი კვირა" disabled={last >= data.today} onClick={() => onChange(last + 1)} className={arrow}>
+      <button type="button" aria-label="შემდეგი კვირა" disabled={last >= max} onClick={() => onChange(last + 1)} className={arrow}>
         <ChevronRight className="h-4 w-4" />
       </button>
     </div>

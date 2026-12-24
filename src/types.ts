@@ -253,6 +253,7 @@ export interface RosterPlayer {
   ros_games: number;
   slot?: string | null;
   injury: string | null;
+  outlook?: Outlook | null;
 }
 
 export interface Manager {
@@ -348,6 +349,43 @@ export interface NewsData {
 /** სტატისტიკის ხაზი (დღის ან კვირის) */
 export type StatLine = Record<"PTS" | "REB" | "AST" | "STL" | "BLK" | "TO" | "3PM" | "FGM" | "FGA" | "FTM" | "FTA" | "MIN", number>;
 
+/** ტრავმა და შანსი, რომ ითამაშებს (api/_lib/injuries.py) */
+export interface Outlook {
+  /** null: ჯანმრთელია (მაგრამ IR სლოტში ზის) */
+  status: string | null;
+  part: string | null;
+  /** დაბრუნების სავარაუდო თარიღი ESPN-იდან */
+  ret: string | null;
+  /** ESPN-ის ბოლო ცნობა (ინგლისურად) და მისი დრო */
+  note: string | null;
+  date: string | null;
+  /** სეზონი დაასრულა */
+  season: boolean;
+  /** შანსი შემდეგ თამაშში, 0–1, და იმ თამაშის დღე */
+  chance: number | null;
+  next: string | null;
+}
+
+/** GET /api/day?week=9: კვირის ჯამი მოთამაშეებით */
+export interface WeekPlayer {
+  pid: number;
+  name: string;
+  pro: string | null;
+  /** სასტარტოში დაწერილი და სკამზე დარჩენილი ქულა */
+  started: number;
+  bench: number;
+  games: number;
+  line: StatLine;
+  best: { points: number; date: string | null; opp: string | null; line: StatLine } | null;
+}
+export interface WeekData {
+  week: number;
+  done: boolean;
+  from: string | null;
+  to: string | null;
+  teams: { tid: number; name: string; total: number; bench: number; players: WeekPlayer[] }[];
+}
+
 export interface LivePlayer {
   name: string;
   pid: number;
@@ -370,8 +408,9 @@ export interface LivePlayer {
   week_games: number;
   /** მიმდინარე თამაშის დრო: "Q3 4:12" */
   clock?: string | null;
-  /** კვირის განრიგი: დღე (scoringPeriodId) → [მეტოქე, დაწყება ISO] */
-  games?: Record<string, [string | null, string | null]>;
+  /** კვირის განრიგი: დღე (scoringPeriodId) → [მეტოქე, დაწყება ISO, შანსი რომ ითამაშებს] */
+  games?: Record<string, [string | null, string | null, number?]>;
+  outlook?: Outlook | null;
 }
 
 /** /api/player: მოთამაშის გვერდი */
@@ -448,6 +487,7 @@ export interface DayData {
   week: number;
   done: boolean;
   days: LiveDay[];
+  nba?: NbaGame[];
   matchups: { home: DayTeam; away: DayTeam }[];
 }
 

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import type { LeagueData } from "@/types";
+import type { LeagueData, Manager } from "@/types";
 import { clean } from "@/lib/format";
+import { injuryLabel, outlookText, verdict } from "@/lib/injury";
 
 /** შეტყობინებების ლენტი. წყაროები:
  *  - ESPN-ის აქტივობა (აყვანა, გაშვება, ტრეიდი) — ზუსტი დროით, სერვერიდან;
- *  - ტრავმის სტატუსის ცვლილება და კვირის შედეგები — ESPN დროს არ გვაძლევს, ამიტომ
- *    ბრაუზერი იმახსოვრებს, რა იყო ბოლოს, და ცვლილებას იმ წამს აფიქსირებს, როცა შეამჩნია. */
-export type NoteKind = "add" | "waiver" | "drop" | "trade" | "trade_review" | "injury" | "healthy" | "week" | "news";
+ *  - ტრავმები: ESPN-ის ბოლო ცნობა თავისი დროით (roster-ის outlook);
+ *  - დაბრუნება და კვირის შედეგები: დროს არავინ გვაძლევს, ამიტომ ბრაუზერი იმახსოვრებს,
+ *    რა იყო ბოლოს, და ცვლილებას იმ წამს აფიქსირებს, როცა შეამჩნია. */
+export type NoteKind = "add" | "waiver" | "drop" | "trade" | "trade_review" | "injury" | "healthy" | "week";
 
 export interface Note {
   id: string;
@@ -14,13 +16,16 @@ export interface Note {
   at: string;
   title: string;
   body?: string;
+  /** ESPN-ის ცნობა, სიტყვასიტყვით (ინგლისურად) */
+  quote?: string;
   to?: string;
   /** ვის ეხება: მოთამაშის ფოტო ან გუნდების ლოგოები */
   pid?: number;
   teams?: string[];
 }
 
-const SEEN_KEY = "wcf-notes-seen";
+const READ_KEY = "wcf-notes-read";
+const PREFS_KEY = "wcf-notes-prefs";
 const SNAP_KEY = "wcf-notes-snapshot";
 const LOCAL_KEY = "wcf-notes-local";
 
@@ -40,7 +45,6 @@ const write = (k: string, v: unknown) => {
   }
 };
 
-const status = (s: string) => s.replace(/_/g, " ");
 const names = (list: { name: string }[]) => list.map((p) => p.name).join(", ");
 
 type Snapshot = { injuries: Record<string, string>; weeks: number[] };
@@ -50,7 +54,8 @@ function detectChanges(data: LeagueData): Note[] {
   const now = new Date().toISOString();
   const first = read<Snapshot | null>(SNAP_KEY, null) == null;
   const snap = read<Snapshot>(SNAP_KEY, { injuries: {}, weeks: [] });
-  const local = read<Note[]>(LOCAL_KEY, []);
+  // ტრავმებს ახლა სერვერი გვაძლევს ზუსტი დროით
+  const local = read<Note[]>(LOCAL_KEY, []).filter((n) => n.kind !== "injury");
   const fresh: Note[] = [];
 
   const injuries: Record<string, string> = {};
@@ -61,17 +66,6 @@ function detectChanges(data: LeagueData): Note[] {
       if (p.injury) injuries[p.pid] = p.injury;
     }
   if (!first) {
-    for (const [pid, s] of Object.entries(injuries))
-      if (snap.injuries[pid] !== s)
-        fresh.push({
-          id: `inj-${pid}-${s}-${now.slice(0, 13)}`,
-          kind: "injury",
-          at: now,
-          title: `${owner[pid].name}: ${status(s)}`,
-          body: snap.injuries[pid] ? `${owner[pid].team}. ადრე: ${status(snap.injuries[pid])}` : owner[pid].team,
-          to: `/player/${pid}`,
-          pid: Number(pid),
-        });
     for (const [pid, s] of Object.entries(snap.injuries))
       if (!injuries[pid] && owner[pid])
         fresh.push({
@@ -79,7 +73,7 @@ function detectChanges(data: LeagueData): Note[] {
           kind: "healthy",
           at: now,
           title: `${owner[pid].name} დაბრუნდა`,
-          body: `${owner[pid].team}. ადრე: ${status(s)}`,
+          body: `${owner[pid].team}. ადრე: ${injuryLabel(s)}`,
           to: `/player/${pid}`,
           pid: Number(pid),
         });
@@ -109,15 +103,46 @@ function detectChanges(data: LeagueData): Note[] {
   return merged;
 }
 
-export function useNotifications(data?: LeagueData) {
-  const [seen, setSeen] = useState(() => read<string>(SEEN_KEY, ""));
-  const [local, setLocal] = useState<Note[]>(() => read<Note[]>(LOCAL_KEY, []));
+/** რა ჯგუფები არსებობს: ფილტრიც ესაა და ჩართვა/გამორთვაც */
+export const GROUPS: { id: string; label: string; about: string; kinds: NoteKind[] }[] = [
+  { id: "injury", label: "ტრავმები", about: "ვინ დაშავდა და ვინ დაბრუნდა", kinds: ["injury", "healthy"] },
+  { id: "trade", label: "ტრეიდები", about: "შემდგარი და განხილვაში მყოფი", kinds: ["trade", "trade_review"] },
+  { id: "roster", label: "აყვანა და გაშვება", about: "ვინ ვინ აიყვანა ან გაუშვა", kinds: ["add", "waiver", "drop"] },
+  { id: "week", label: "კვირის შედეგები", about: "როცა კვირა დასრულდება", kinds: ["week"] },
+];
+
+export type Prefs = { off: string[]; mineOnly: boolean };
+
+/** რას მოითხოვს ჩემი გუნდი ახლავე: ვინ უნდა შეიცვალოს შემადგენლობაში */
+export type Alert = { pid: number; pro: string | null; title: string; body: string; urgent: boolean };
+export function lineupAlerts(me?: Manager): Alert[] {
+  if (!me) return [];
+  const out: Alert[] = [];
+  for (const p of me.roster) {
+    const o = p.outlook;
+    if (!o) continue;
+    const base = { pid: p.pid, pro: p.pro };
+    if (p.slot === "IR") {
+      if (!o.status) out.push({ ...base, urgent: true, title: `${p.name} ჯანმრთელია`, body: "IR-ში ზის და ქულა არ ითვლება. გადმოიყვანე შემადგენლობაში." });
+      continue;
+    }
+    if (!p.slot || p.slot === "BE" || o.chance == null || o.chance >= 0.75) continue;
+    const pct = `${Math.round(o.chance * 100)}%`;
+    out.push({ ...base, urgent: o.chance < 0.35, title: `${p.name}: ${verdict(o.chance)}`, body: `სასტარტოში გყავს (${p.slot}). ${outlookText(o)}. შანსი ${pct}.` });
+  }
+  return out.sort((a, b) => Number(b.urgent) - Number(a.urgent));
+}
+
+export function useNotifications(data?: LeagueData, myTid?: number | null) {
+  const [readIds, setReadIds] = useState<string[] | null>(() => read<string[] | null>(READ_KEY, null));
+  const [prefs, setPrefsState] = useState<Prefs>(() => ({ off: [], mineOnly: false, ...read<Partial<Prefs>>(PREFS_KEY, {}) }));
+  const [local, setLocal] = useState<Note[]>(() => read<Note[]>(LOCAL_KEY, []).filter((n) => n.kind !== "injury"));
 
   useEffect(() => {
     if (data) setLocal(detectChanges(data));
   }, [data]);
 
-  const notes = useMemo(() => {
+  const all = useMemo(() => {
     const out: Note[] = [...local];
     for (const a of data?.activity ?? []) {
       if (a.kind === "trade" || a.kind === "trade_review") {
@@ -148,24 +173,60 @@ export function useNotifications(data?: LeagueData) {
         });
       }
     }
+    for (const m of data?.managers ?? [])
+      for (const p of m.roster) {
+        const o = p.outlook;
+        if (!o?.status || !o.date) continue;
+        const at = new Date(o.date).toISOString();
+        out.push({
+          id: `inj-${p.pid}-${at}`,
+          kind: "injury",
+          at,
+          title: `${p.name}: ${injuryLabel(o.status)}`,
+          body: [outlookText(o), o.chance != null && !o.season ? `შემდეგი თამაში: ${verdict(o.chance)}` : ""].filter(Boolean).join(". "),
+          quote: o.note ?? undefined,
+          to: `/player/${p.pid}`,
+          pid: p.pid,
+          teams: [m.team],
+        });
+      }
     const unique = new Map(out.map((n) => [n.id, n]));
-    return [...unique.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
-  }, [local, data?.activity]);
+    return [...unique.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
+  }, [local, data?.activity, data?.managers]);
 
-  // პირველ გახსნაზე ყველაფერი ძველი წაკითხულია, ახლიდან ითვლება
-  useEffect(() => {
-    if (!seen && notes.length) {
-      const now = new Date().toISOString();
-      write(SEEN_KEY, now);
-      setSeen(now);
-    }
-  }, [seen, notes.length]);
+  const me = data?.managers.find((x) => x.tid === myTid);
+  const isMine = useMemo(() => {
+    const pids = new Set(me?.roster.map((p) => p.pid));
+    return (n: Note) => !!me && ((n.teams ?? []).some((t) => clean(t) === clean(me.team)) || (n.pid != null && pids.has(n.pid)));
+  }, [me]);
+  const notes = all.filter((n) => !GROUPS.some((g) => prefs.off.includes(g.id) && g.kinds.includes(n.kind)) && (!prefs.mineOnly || !me || isMine(n)));
 
-  const unread = notes.filter((n) => seen && n.at > seen).length;
-  const markSeen = () => {
-    const now = new Date().toISOString();
-    write(SEEN_KEY, now);
-    setSeen(now);
+  const save = (ids: string[]) => {
+    // მხოლოდ ის ვინახავთ, რაც ჯერ კიდევ სიაშია
+    const known = new Set(all.map((n) => n.id));
+    const next = [...new Set(ids)].filter((id) => known.has(id));
+    write(READ_KEY, next);
+    setReadIds(next);
   };
-  return { notes, unread, seen, markSeen };
+  // საიტზე პირველად შემოსულს ძველი ამბები ახლად არ ეჩვენება
+  useEffect(() => {
+    if (readIds == null && data && all.length) save(all.map((n) => n.id));
+  }, [readIds, data, all]);
+
+  const readSet = new Set(readIds ?? all.map((n) => n.id));
+  const isUnread = (n: Note) => !readSet.has(n.id);
+  return {
+    notes,
+    me,
+    isMine,
+    isUnread,
+    unread: notes.filter(isUnread).length,
+    markRead: (id: string) => save([...readSet, id]),
+    markAll: () => save(all.map((n) => n.id)),
+    prefs,
+    setPrefs: (p: Prefs) => {
+      write(PREFS_KEY, p);
+      setPrefsState(p);
+    },
+  };
 }

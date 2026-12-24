@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, UserMinus, UserPlus } from "lucide-react";
 import { useData } from "@/lib/league";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
 import type { LeagueData, RosterPlayer } from "@/types";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
-import { injuryLabel } from "@/lib/injury";
+import { dayMonth, injuryLabel } from "@/lib/injury";
 import PlayerTile, { Face } from "@/components/league/PlayerTile";
 
 type Owned = RosterPlayer & { owner: string };
@@ -183,18 +184,23 @@ export function CategoryLeaders() {
 
 /** ტრავმირებულები: ჯერ ყველაზე ძლიერი მოთამაშეები */
 export function InjuryCard() {
+  const [all, setAll] = useState(false);
   const hurt = ownedPlayers(useData()).filter((p) => p.injury).sort((a, b) => b.per_game - a.per_game);
   if (!hurt.length) return null;
   return (
-    <Block title={`ტრავმები (${hurt.length})`} to="/news" link="სიახლეები">
-      {hurt.slice(0, 6).map((p) => (
-        <Link key={p.pid} to={`/player/${p.pid}`} className="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-white/[0.04]">
-          <Face pid={p.pid} pro={p.pro} size={36} />
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{clean(p.owner)}</span></span>
-          <b className="text-xs text-loss">{injuryLabel(p.injury!)}</b>
-        </Link>
-      ))}
-    </Block>
+    <section className="season-block">
+      <div className="season-block-heading"><h2>ტრავმები ({hurt.length})</h2></div>
+      <div className="px-4 pb-4">
+        {(all ? hurt : hurt.slice(0, 6)).map((p) => (
+          <Link key={p.pid} to={`/player/${p.pid}`} className="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-white/[0.04]">
+            <Face pid={p.pid} pro={p.pro} size={36} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{clean(p.owner)}</span></span>
+            <span className="text-right text-xs"><b className="block text-loss">{injuryLabel(p.injury!)}</b>{p.outlook?.ret && <span className="text-muted-foreground">~{dayMonth(p.outlook.ret)}</span>}</span>
+          </Link>
+        ))}
+        {hurt.length > 6 && <button type="button" onClick={() => setAll(!all)} className="more mt-2 !bg-secondary">{all ? "ნაკლების ჩვენება" : "ყველა ტრავმა"}</button>}
+      </div>
+    </section>
   );
 }
 

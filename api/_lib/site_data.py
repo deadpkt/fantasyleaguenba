@@ -291,6 +291,7 @@ def _roster(team, proj=None):
                     "per_game": x.get("per_game", round(PJ.per_game(p), 1)),
                     "week_games": x.get("week_games", 0), "week_left": x.get("week_left", 0),
                     "week_expected": x.get("week_expected", 0), "ros_games": x.get("ros_games", 0),
+                    "outlook": x.get("outlook"),
                     "injury": inj if inj not in (None, "ACTIVE", "NORMAL") else None})
     return sorted(out, key=lambda r: -r["per_game"])
 
@@ -306,19 +307,22 @@ def _waivers(league, proj=None):
     today = max(1, int(getattr(league, "scoringPeriodId", 0) or 1))
     lo, hi = pickem_core.bounds(week)
     by_team = PJ.team_days(league)
+    look = PJ.Outlook(league)
     out = []
     for p in players:
         injury = getattr(p, "injuryStatus", None)
         pg = PJ.per_game(p)
         days = PJ.game_days(p, by_team)
-        left = len([d for d in days if max(lo, today) <= d <= hi])
+        chance = look.chance(p)
+        ahead = [chance(d) for d in days if max(lo, today) <= d <= hi]
+        left = len([c for c in ahead if c >= 0.5])
         out.append({
             "name": p.name, "pid": p.playerId, "pos": getattr(p, "position", None),
             "pro": getattr(p, "proTeam", None), "avg": round(float(getattr(p, "avg_points", 0) or 0), 1),
             "projected_avg": round(float(getattr(p, "projected_avg_points", 0) or 0), 1),
             "projected": round(float(getattr(p, "projected_total_points", 0) or 0), 1),
             "gp": int(PJ._gp(p)), "per_game": round(pg, 1), "week_left": left,
-            "week_expected": round(pg * PJ.availability(injury, 0) * left, 1),
+            "week_expected": round(pg * sum(ahead), 1),
             "ros_games": len([d for d in days if d >= today]),
             "injury": injury if injury not in (None, "ACTIVE", "NORMAL") else None,
         })

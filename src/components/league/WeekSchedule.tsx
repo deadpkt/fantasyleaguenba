@@ -5,7 +5,7 @@ import type { LiveData, LiveDay, LivePlayer, LiveTeam } from "@/types";
 import { clean } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
-import { injuryLabel, isUnavailableNow } from "@/lib/injury";
+import { chanceOn, injuryLabel } from "@/lib/injury";
 import { TeamAvatar } from "@/components/league/team";
 import { Face } from "@/components/league/PlayerTile";
 import { useFans } from "@/lib/logos";
@@ -28,8 +28,8 @@ const tbilisi = (iso: string) =>
 
 const roster = (t: LiveTeam) => [...t.starters, ...t.bench];
 const plays = (p: LivePlayer, sp: number) => p.games?.[String(sp)];
-/** OUT, DTD და IR მოთამაშეები აქტიურ რაოდენობასა და დარჩენილ პროგნოზში არ ითვლება. */
-const counts = (p: LivePlayer) => p.slot !== "IR" && !isUnavailableNow(p.injury);
+/** იმ დღეს თამაშობს: შანსი 50% მაინც აქვს და IR-ში არ ზის */
+const counts = (p: LivePlayer, sp: number) => (chanceOn(p, sp) ?? 0) >= 0.5;
 
 /** რომელი დღე გაიხსნას: ხვალ, თუ კვირა არ მთავრდება, თორემ დღეს */
 function defaultDay(days: LiveDay[]) {
@@ -49,8 +49,8 @@ function dayName(days: LiveDay[], d: LiveDay) {
 /** ვისაც იმ დღეს თამაში აქვს: ჯერ ვინც ითამაშებს, ბოლოს OUT-ზე მყოფები */
 const playing = (t: LiveTeam, sp: number) =>
   roster(t)
-    .filter((p) => p.slot !== "IR" && plays(p, sp))
-    .sort((a, b) => Number(counts(b)) - Number(counts(a)) || b.per_game - a.per_game);
+    .filter((p) => plays(p, sp))
+    .sort((a, b) => Number(counts(b, sp)) - Number(counts(a, sp)) || b.per_game - a.per_game);
 
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
@@ -64,15 +64,16 @@ const tipOf = (p: LivePlayer, sp: number) => plays(p, sp)?.[1] ?? null;
 const byTip = (sp: number) => (a: LivePlayer, b: LivePlayer) => (tipOf(a, sp) ?? "z").localeCompare(tipOf(b, sp) ?? "z") || b.per_game - a.per_game;
 
 function PlayerLine({ p, sp }: { p: LivePlayer; sp: number }) {
+  const chance = chanceOn(p, sp) ?? 0;
   const [opp, tip] = plays(p, sp)!;
   return (
-    <Link to={`/player/${p.pid}`} className={cn("wp-player", !counts(p) && "is-out")}>
+    <Link to={`/player/${p.pid}`} className={cn("wp-player", !counts(p, sp) && "is-out")}>
       <Face pid={p.pid} pro={p.pro} size={42} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{p.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {p.pro} vs {opp}
-          {p.injury && !counts(p) && <b className="ml-1.5 text-loss">{injuryLabel(p.injury)}</b>}
+          {(p.slot === "IR" || p.injury) && <b className="ml-1.5 text-loss">{p.slot === "IR" ? "IR" : injuryLabel(p.injury!)}{chance > 0 && chance < 1 && ` ${Math.round(chance * 100)}%`}</b>}
         </span>
       </span>
       {tip && <span className="score shrink-0 text-sm">{tbilisi(tip)}</span>}
@@ -90,7 +91,7 @@ function MatchRow({ away, home, sp, open, onToggle }: { away: LiveTeam; home: Li
   const fan = useFans();
   const sides = [away, home].map((t, i) => {
     const all = playing(t, sp);
-    return { t, all, on: all.filter(counts), code: i === 1 && fan(away.name) === fan(home.name) ? null : fan(t.name) };
+    return { t, all, on: all.filter((p) => counts(p, sp)), code: i === 1 && fan(away.name) === fan(home.name) ? null : fan(t.name) };
   });
   const tips = sides.flatMap((s) => s.on.map((p) => tipOf(p, sp))).filter(Boolean).sort() as string[];
   const diff = sides[0].on.length - sides[1].on.length;
@@ -128,7 +129,7 @@ function MatchRow({ away, home, sp, open, onToggle }: { away: LiveTeam; home: Li
           {sides.map(({ t, all }) => (
             <div key={t.name} className="min-w-0">
               <div className="mb-1 px-2 text-xs text-muted-foreground">{clean(t.name)}</div>
-              {all.length === 0 ? <p className="px-2 text-sm text-muted-foreground">არავინ</p> : [...all].sort((a, b) => Number(counts(b)) - Number(counts(a)) || byTip(sp)(a, b)).map((p) => <PlayerLine key={p.pid} p={p} sp={sp} />)}
+              {all.length === 0 ? <p className="px-2 text-sm text-muted-foreground">არავინ</p> : [...all].sort((a, b) => Number(counts(b, sp)) - Number(counts(a, sp)) || byTip(sp)(a, b)).map((p) => <PlayerLine key={p.pid} p={p} sp={sp} />)}
             </div>
           ))}
         </div>
@@ -161,13 +162,13 @@ export function WeekPlanner({ data }: { data: LiveData }) {
     }
   };
   if (!days.length || sp == null || !data.drafted) return null;
-  const total = (x: number) => data.matchups.reduce((n, m) => n + playing(m.away, x).filter(counts).length + playing(m.home, x).filter(counts).length, 0);
+  const total = (x: number) => data.matchups.reduce((n, m) => n + [...playing(m.away, x), ...playing(m.home, x)].filter((p) => counts(p, x)).length, 0);
   const selectedDay = days.find((day) => day.sp === sp);
   const selectedTotal = selectedDay ? total(selectedDay.sp) : 0;
 
   const busiest = Math.max(1, ...days.map((d) => total(d.sp)));
   // დღის ყველაზე ძლიერი მოთამაშეები: დაკეცილ სექციაზეც ჩანს
-  const stars = data.matchups.flatMap((m) => [...playing(m.away, sp), ...playing(m.home, sp)]).filter(counts).sort((a, b) => b.per_game - a.per_game);
+  const stars = data.matchups.flatMap((m) => [...playing(m.away, sp), ...playing(m.home, sp)]).filter((p) => counts(p, sp)).sort((a, b) => b.per_game - a.per_game);
 
   return (
     <section className="wp snow-ledge mb-5" aria-label="ვინ თამაშობს">
@@ -197,7 +198,7 @@ export function WeekPlanner({ data }: { data: LiveData }) {
           <div className="wp-grid">
             {data.matchups.map((m, i) => (focus === null || focus === i) && <MatchRow key={i} away={m.away} home={m.home} sp={sp} open={focus === i} onToggle={() => setFocus(focus === i ? null : i)} />)}
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">დრო თბილისით. OUT, DTD, IR და SUSP მოთამაშეები რაოდენობაში და დარჩენილ პროგნოზში არ ითვლება; უკვე დაგროვილი ქულა რჩება.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">დრო თბილისით. ტრავმირებულს პროცენტი უწერია: რამდენად მოსალოდნელია, რომ იმ დღეს ითამაშებს. რაოდენობაში ითვლება, თუ 50% მაინც აქვს.</p>
         </div>
       </Fold>
     </section>
@@ -227,7 +228,7 @@ export function TeamCalendar({ t, days }: { t: LiveTeam; days: LiveDay[] }) {
             >
               {d.today ? "დღეს" : weekday(d)}
               <br />
-              <span className="text-[9px]">{dayOf(d)?.getUTCDate()}</span>
+              <span className="text-[11px]">{dayOf(d)?.getUTCDate()}</span>
             </span>
           ))}
         </div>
@@ -236,12 +237,12 @@ export function TeamCalendar({ t, days }: { t: LiveTeam; days: LiveDay[] }) {
             key={p.pid}
             className={cn(
               "grid items-center gap-0.5 border-t border-white/[0.05] py-1",
-              !counts(p) && "opacity-40",
+              p.slot === "IR" && "opacity-50",
             )}
             style={{ gridTemplateColumns: cols }}
           >
             <span className="flex min-w-0 items-center gap-1.5 pr-2">
-              <span className="w-6 shrink-0 font-mono text-[9px] text-muted-foreground">
+              <span className="w-7 shrink-0 text-[11px] text-muted-foreground">
                 {p.slot}
               </span>
               <span className="truncate">{p.name.split(" ").slice(-1)[0]}</span>
@@ -255,12 +256,13 @@ export function TeamCalendar({ t, days }: { t: LiveTeam; days: LiveDay[] }) {
                     g ? `vs ${g[0]}${g[1] ? `, ${tbilisi(g[1])}` : ""}` : ""
                   }
                   className={cn(
-                    "rounded py-1 text-center text-[10px]",
+                    "rounded py-1 text-center text-[11px]",
                     g
                       ? d.past
                         ? "bg-white/[0.04] text-muted-foreground"
                         : "bg-white/[0.1] font-medium"
                       : "text-white/15",
+                    g && !d.past && !counts(p, d.sp) && "text-loss line-through",
                     g && d.today && "ring-1 ring-white/40",
                   )}
                 >
@@ -283,7 +285,7 @@ export function TeamCalendar({ t, days }: { t: LiveTeam; days: LiveDay[] }) {
                 !d.past && "text-foreground",
               )}
             >
-              {list.filter((p) => counts(p) && plays(p, d.sp)).length}
+              {list.filter((p) => (d.past ? plays(p, d.sp) : counts(p, d.sp))).length}
             </span>
           ))}
         </div>

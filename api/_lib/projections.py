@@ -3,12 +3,14 @@
 
 ლოგიკა (როგორც რეალურ daily-lineup ლიგაში):
   * მოთამაშის ქულა თამაშზე = ფაქტობრივი საშუალო + ESPN-ის პროგნოზი (სეზონის დასაწყისში პროგნოზს მეტი წონა აქვს);
-  * ტრავმა ამცირებს შანსს, რომ ითამაშებს (OUT, IR, DAY_TO_DAY…);
+  * ტრავმა ამცირებს შანსს, რომ ითამაშებს: ყოველ დღეზე ცალკე, დაბრუნების თარიღით (injuries.py);
   * ყოველ დღეს გუნდი ათამაშებს 10 საუკეთესოს (აქტიური სლოტები) იმათგან, ვისაც იმ დღეს თამაში აქვს;
   * მიმდინარე კვირაში უკვე დაგროვილ ქულას ემატება დარჩენილი დღეების პროგნოზი.
 """
+import datetime
 import math
 
+import injuries as INJ
 import pickem_core
 
 BENCH = {"BE", "IR"}
@@ -39,7 +41,7 @@ def per_game(p):
 
 
 def availability(status, weeks_ahead):
-    """შანსი, რომ ითამაშებს (0–1). weeks_ahead: 0 = ეს კვირა, 1 = შემდეგი…"""
+    """შანსი, რომ ითამაშებს (0–1), როცა დაბრუნების თარიღი უცნობია. weeks_ahead: 0 = ეს კვირა, 1 = შემდეგი…"""
     s = (status or "").upper().replace("-", "_").replace(" ", "_")
     if not s or s in ("ACTIVE", "NORMAL"):
         return 1.0
@@ -51,12 +53,7 @@ def availability(status, weeks_ahead):
         "SUSPENSION": (0.0, 0.8, 1.0),
         "DOUBTFUL": (0.35, 0.95, 1.0),
         "QUESTIONABLE": (0.7, 1.0, 1.0),
-        # OUT და DTD მიმდინარე matchup-ის დარჩენილ პროგნოზში ქულას არ ამატებს.
-        # მომდევნო კვირიდან DTD მოთამაშე აქტიურად ჩაითვლება, თუ ESPN-ის სტატუსი განახლდა.
-        "DAY_TO_DAY": (0.0, 1.0, 1.0),
-        "DAYTODAY": (0.0, 1.0, 1.0),
-        "DTD": (0.0, 1.0, 1.0),
-        "D2D": (0.0, 1.0, 1.0),
+        "DAY_TO_DAY": (0.6, 1.0, 1.0),
     }
     row = next((v for k, v in table.items() if k in s), (0.85, 1.0, 1.0))
     return row[min(weeks_ahead, 2)]
@@ -93,18 +90,68 @@ def _week_of(sp):
     return 1 if sp <= 6 else (sp - 7) // 7 + 2
 
 
-def project_days(players, days, slots, weeks_ahead_of, played_today=None, today=None):
-    """players: [(pid, per_game, status, days_set)]. აბრუნებს (ჯამი, ვარიაცია, თამაშები_მოთამაშეზე)."""
+def dates(league):
+    """ფუნქცია: scoringPeriodId → თარიღი (ამერიკული დღე). დღეები მიყოლებითაა, ერთი თამაშიც კმარა."""
+    for t in league.teams:
+        for p in t.roster or []:
+            for sp, g in (getattr(p, "schedule", {}) or {}).items():
+                d = g.get("date") if isinstance(g, dict) else None
+                if str(sp).isdigit() and isinstance(d, datetime.datetime):
+                    utc = d.astimezone(datetime.timezone.utc)
+                    zero = (utc - datetime.timedelta(hours=5)).date() - datetime.timedelta(days=int(sp))
+                    return lambda x: zero + datetime.timedelta(days=x)
+    return None
+
+
+class Outlook:
+    """ერთი მოთამაშის შანსი დღეების მიხედვით: ტრავმა, დაბრუნების თარიღი, IR სლოტი."""
+
+    def __init__(self, league, date_of=None):
+        self.week = league.currentMatchupPeriod
+        self.today = max(1, int(getattr(league, "scoringPeriodId", 0) or 1))
+        self.date_of = date_of or dates(league)
+        self.feed = INJ.feed()
+
+    def chance(self, p, slot=None):
+        item = self.feed.get(p.playerId)
+        status = INJ.status_of(p, item)
+
+        def f(sp):
+            ahead = max(0, _week_of(sp) - self.week)
+            if slot == "IR" and ahead == 0:
+                return 0.0
+            c = INJ.chance(status, item, self.date_of(sp), self.date_of(self.today)) if self.date_of else None
+            return availability(status, ahead) if c is None else c
+        return f
+
+    def info(self, p, slot=None, days=()):
+        """რა ვიცით ტრავმაზე (საიტისთვის). None: ჯანმრთელია."""
+        item = self.feed.get(p.playerId)
+        status = INJ.status_of(p, item)
+        if not status and slot != "IR":
+            return None
+        nxt = min((d for d in days if d >= self.today), default=None)
+        # შანსი თვითონ მოთამაშეზეა: IR სლოტი აქ არ ითვლება
+        return {
+            "status": status, "part": item and item["part"], "ret": item and item["ret"], "note": item and item["note"],
+            "date": item and item["date"], "season": bool(item and item["season"]),
+            "chance": round(self.chance(p)(nxt), 2) if nxt else None,
+            "next": self.date_of(nxt).isoformat() if nxt and self.date_of else None,
+        }
+
+
+def project_days(players, days, slots, played_today=None, today=None):
+    """players: [(pid, per_game, chance(sp), days_set)]. აბრუნებს (ჯამი, ვარიაცია, თამაშები_მოთამაშეზე)."""
     total = var = 0.0
     games = {}
     for sp in days:
         cand = []
-        for pid, pg, status, gdays in players:
+        for pid, pg, chance, gdays in players:
             if sp not in gdays:
                 continue
             if today is not None and sp == today and played_today and played_today.get(pid):
                 continue  # დღევანდელი თამაში უკვე ჩათვლილია ქულაში
-            a = availability(status, weeks_ahead_of(sp))
+            a = chance(sp)
             if a <= 0 or pg <= 0:
                 continue
             cand.append((pg * a, pg, a, pid))
@@ -113,7 +160,8 @@ def project_days(players, days, slots, weeks_ahead_of, played_today=None, today=
             total += exp
             # გაბნევა: თამაშის ქულის გაბნევა + ითამაშებს თუ არა
             var += a * (GAME_SD * pg) ** 2 + a * (1 - a) * pg ** 2
-            games[pid] = games.get(pid, 0) + 1
+            if a >= 0.5:
+                games[pid] = games.get(pid, 0) + 1
     return total, var, games
 
 
@@ -137,20 +185,20 @@ def build(league, settings, live_scores=None, played_today=None):
     live_scores = live_scores or {}
     played_today = played_today or {}
 
-    def weeks_ahead_of(sp):
-        return max(0, _week_of(sp) - week)
+    look = Outlook(league)
 
     teams, players = {}, {}
     for t in league.teams:
-        roster = [(p.playerId, per_game(p), getattr(p, "injuryStatus", None), game_days(p)) for p in (t.roster or [])]
+        roster = [(p.playerId, per_game(p), look.chance(p, getattr(p, "lineupSlot", None)), game_days(p)) for p in (t.roster or [])]
+        infos = {p.playerId: look.info(p, getattr(p, "lineupSlot", None), game_days(p)) for p in (t.roster or [])}
         lo, hi = pickem_core.bounds(week)
         left_days = [sp for sp in range(max(lo, today), hi + 1)]
-        rem, rem_var, games_left = project_days(roster, left_days, slots, weeks_ahead_of, played_today, today)
+        rem, rem_var, games_left = project_days(roster, left_days, slots, played_today, today)
         so_far = float(live_scores.get(t.team_id, 0) or 0)
         weeks = {}
         for w in range(week, reg + 1):
             a, b = pickem_core.bounds(w)
-            mean, var, _ = project_days(roster, range(a, b + 1), slots, weeks_ahead_of)
+            mean, var, _ = project_days(roster, range(a, b + 1), slots)
             # მოდელის საკუთარი ცდომილება (ტრეიდები, ტრავმები, ფორმა) დროსთან ერთად იზრდება
             model = 0.05 + 0.01 * min(w - week, 8)
             weeks[w] = [round(mean), round(math.sqrt(var + (model * mean) ** 2))]
@@ -164,14 +212,16 @@ def build(league, settings, live_scores=None, played_today=None):
             "weeks": weeks,
         }
         lo, hi = pickem_core.bounds(week)
-        for pid, pg, status, gdays in roster:
+        for pid, pg, chance, gdays in roster:
             week_days = [d for d in gdays if lo <= d <= hi]
             players[pid] = {
                 "per_game": round(pg, 1),
                 "week_games": len(week_days),
                 "week_left": games_left.get(pid, 0),
                 "ros_games": len([d for d in gdays if d >= today]),
-                "week_expected": round(sum(pg * availability(status, 0) for d in week_days if d >= today and not (d == today and played_today.get(pid))), 1),
+                "week_expected": round(sum(pg * chance(d) for d in week_days if d >= today and not (d == today and played_today.get(pid))), 1),
+                "days": {d: round(chance(d), 2) for d in week_days},
+                "outlook": infos[pid],
             }
     return {"week": week, "today": today, "slots": slots, "teams": teams, "players": players}
 

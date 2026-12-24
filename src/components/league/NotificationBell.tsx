@@ -1,35 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Bell, CalendarCheck, CheckCheck, HeartPulse, Megaphone, ShieldCheck, UserMinus, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Bell, CalendarCheck, CheckCheck, HeartPulse, Settings2, ShieldCheck, UserMinus, UserPlus, X } from "lucide-react";
 import type { LeagueData } from "@/types";
-import { useNotifications, type Note, type NoteKind } from "@/lib/notifications";
+import { GROUPS, lineupAlerts, useNotifications, type Note, type NoteKind, type Prefs } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
-import { clean } from "@/lib/format";
 import { useMyTeam } from "@/lib/myTeam";
 import { Button } from "@/components/ui/button";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
+import { Face } from "@/components/league/PlayerTile";
+import "./notifications.css";
 
 /** ხატულა და ფერი (CSS ცვლადი) თითო ტიპზე */
-const KIND: Record<NoteKind, { icon: typeof Bell; color: string; label: string }> = {
-  add: { icon: UserPlus, color: "--win", label: "აყვანა" },
-  waiver: { icon: UserPlus, color: "--win", label: "Waiver" },
-  drop: { icon: UserMinus, color: "--muted-foreground", label: "გაშვება" },
-  trade: { icon: ArrowLeftRight, color: "--blue", label: "ტრეიდი" },
-  trade_review: { icon: ArrowLeftRight, color: "--gold", label: "განხილვაში" },
-  injury: { icon: HeartPulse, color: "--red", label: "ტრავმა" },
-  healthy: { icon: ShieldCheck, color: "--win", label: "დაბრუნდა" },
-  week: { icon: CalendarCheck, color: "--gold", label: "შედეგები" },
-  news: { icon: Megaphone, color: "--blue", label: "განცხადება" },
+const KIND: Record<NoteKind, { icon: typeof Bell; color: string }> = {
+  add: { icon: UserPlus, color: "--win" },
+  waiver: { icon: UserPlus, color: "--win" },
+  drop: { icon: UserMinus, color: "--muted-foreground" },
+  trade: { icon: ArrowLeftRight, color: "--blue" },
+  trade_review: { icon: ArrowLeftRight, color: "--gold" },
+  injury: { icon: HeartPulse, color: "--red" },
+  healthy: { icon: ShieldCheck, color: "--win" },
+  week: { icon: CalendarCheck, color: "--gold" },
 };
-
-const FILTERS: [string, string, NoteKind[]][] = [
-  ["all", "ყველა", []],
-  ["roster", "როსტერი", ["add", "waiver", "drop"]],
-  ["trade", "ტრეიდი", ["trade", "trade_review"]],
-  ["injury", "ტრავმა", ["injury", "healthy"]],
-  ["week", "შედეგები", ["week"]],
-];
 
 function ago(iso: string) {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -37,10 +29,9 @@ function ago(iso: string) {
   if (s < 3600) return `${Math.round(s / 60)} წთ`;
   if (s < 86400) return `${Math.round(s / 3600)} სთ`;
   if (s < 86400 * 7) return `${Math.round(s / 86400)} დღე`;
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", timeZone: "Asia/Tbilisi" });
 }
 
-/** დღის ჯგუფი თბილისის დროით */
 function bucket(iso: string) {
   const t = new Date(iso).getTime();
   if (!t) return "ადრე";
@@ -51,73 +42,61 @@ function bucket(iso: string) {
   return "ადრე";
 }
 
-/** ვის ეხება: მოთამაშის ფოტო, გუნდის ლოგო(ები) ან უბრალოდ ხატულა; კუთხეში ტიპის ხატულა */
+/** ვის ეხება: მოთამაშის ფოტო ან გუნდების ლოგოები; კუთხეში ტიპის ხატულა */
 function Avatar({ n }: { n: Note }) {
   const { icon: Icon, color } = KIND[n.kind];
-  const badge = (
-    <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full border-2 border-zinc-950" style={{ background: `hsl(var(${color}))` }}>
-      <Icon className="h-2.5 w-2.5 text-black" strokeWidth={2.5} />
-    </span>
-  );
-  if (n.pid)
-    return (
-      <span className="relative h-10 w-10 shrink-0">
-        <PlayerPhoto pid={n.pid} className="h-10 w-10 rounded-full bg-muted" />
-        {badge}
-      </span>
-    );
-  if (n.teams?.length === 2)
-    return (
-      <span className="relative h-10 w-10 shrink-0">
-        <span className="absolute left-0 top-0">
-          <TeamAvatar name={n.teams[0]} size={26} badge={false} />
-        </span>
-        <span className="absolute bottom-0 right-0 rounded-full ring-2 ring-zinc-950">
-          <TeamAvatar name={n.teams[1]} size={26} badge={false} />
-        </span>
-      </span>
-    );
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: `hsl(var(${color}) / 0.14)`, color: `hsl(var(${color}))` }}>
-      <Icon className="h-[18px] w-[18px]" />
+    <span className="nt-avatar">
+      {n.pid ? <PlayerPhoto pid={n.pid} className="h-full w-full rounded-full bg-muted" />
+        : n.teams?.length === 2 ? <><TeamAvatar name={n.teams[0]} size={29} badge={false} /><span className="absolute bottom-0 right-0"><TeamAvatar name={n.teams[1]} size={29} badge={false} /></span></>
+        : <span className="grid h-full w-full place-items-center rounded-full bg-secondary"><Icon className="h-5 w-5" style={{ color: `hsl(var(${color}))` }} /></span>}
+      {n.pid && <i style={{ background: `hsl(var(${color}))` }}><Icon className="h-3 w-3" strokeWidth={2.5} /></i>}
     </span>
   );
 }
 
-function Item({ n, unread, onGo }: { n: Note; unread: boolean; onGo: () => void }) {
-  const { color, label } = KIND[n.kind];
+function Item({ n, unread, onGo }: { n: Note; unread: boolean; onGo: (close: boolean) => void }) {
   const body = (
-    <div className={cn("flex gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.04]", unread && "bg-white/[0.035]")}>
+    <>
       <Avatar n={n} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-[11px]">
-          <span className="font-semibold uppercase tracking-wide" style={{ color: `hsl(var(${color}))` }}>
-            {label}
-          </span>
-          <span className="text-muted-foreground tabular">{new Date(n.at).getTime() > 0 ? ago(n.at) : ""}</span>
-          {unread && <span className="ml-auto h-2 w-2 rounded-full bg-[hsl(var(--red))]" />}
-        </div>
-        <div className="mt-0.5 text-[13px] font-medium leading-snug">{n.title}</div>
-        {n.body && <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{n.body}</p>}
-      </div>
-    </div>
+      <span className="min-w-0 flex-1">
+        <span className="nt-item-title">{n.title}</span>
+        {n.body && <span className="nt-item-body">{n.body}</span>}
+        {n.quote && <span className="nt-item-quote" lang="en">{n.quote}</span>}
+      </span>
+      <span className="nt-item-side tabular">{new Date(n.at).getTime() > 0 ? ago(n.at) : ""}{unread && <i aria-label="წაუკითხავი" />}</span>
+    </>
   );
-  return n.to ? (
-    <Link to={n.to} onClick={onGo} className="block">
-      {body}
-    </Link>
-  ) : (
-    body
+  const cls = cn("nt-item", unread && "is-unread");
+  return n.to ? <Link to={n.to} onClick={() => onGo(true)} className={cls}>{body}</Link> : <button type="button" onClick={() => onGo(false)} className={cls}>{body}</button>;
+}
+
+function Switch({ on, label, about, onChange }: { on: boolean; label: string; about: string; onChange: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onChange} className="nt-switch">
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{about}</span></span>
+      <i aria-hidden />
+    </button>
+  );
+}
+
+function Preferences({ prefs, hasTeam, onChange }: { prefs: Prefs; hasTeam: boolean; onChange: (p: Prefs) => void }) {
+  return (
+    <div className="px-5 pb-6">
+      {hasTeam && <Switch on={prefs.mineOnly} label="მხოლოდ ჩემი გუნდი" about="სხვების ამბები არ გამოჩნდება" onChange={() => onChange({ ...prefs, mineOnly: !prefs.mineOnly })} />}
+      {GROUPS.map((g) => {
+        const on = !prefs.off.includes(g.id);
+        return <Switch key={g.id} on={on} label={g.label} about={g.about} onChange={() => onChange({ ...prefs, off: on ? [...prefs.off, g.id] : prefs.off.filter((x) => x !== g.id) })} />;
+      })}
+    </div>
   );
 }
 
 export default function NotificationBell({ data }: { data?: LeagueData }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("all");
-  const { notes, unread, seen, markSeen } = useNotifications(data);
-  const myTid = useMyTeam();
-  // რა იყო წაუკითხავი გახსნის მომენტში (გახსნისას წაკითხულად ვნიშნავთ, მაგრამ წერტილები რჩება)
-  const [openedSeen, setOpenedSeen] = useState(seen);
+  const [settings, setSettings] = useState(false);
+  const { notes, me, isMine, isUnread, unread, markRead, markAll, prefs, setPrefs } = useNotifications(data, useMyTeam());
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -142,20 +121,16 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
   }, [open]);
 
   if (!data) return null;
-  const toggle = () => {
-    if (!open) {
-      setOpenedSeen(seen);
-      markSeen();
-    }
-    setOpen(!open);
-  };
-  // "ჩემი": ჩემი გუნდის ან ჩემი მოთამაშეების შეტყობინებები
-  const me = data.managers.find((x) => x.tid === myTid);
-  const myPids = new Set(me?.roster.map((p) => p.pid));
-  const isMine = (n: Note) => !!me && ((n.teams ?? []).some((t) => clean(t) === clean(me.team)) || (n.pid != null && myPids.has(n.pid)));
-  const kinds = FILTERS.find(([id]) => id === filter)?.[2] ?? [];
-  const shown = notes.filter((n) => (filter === "mine" ? isMine(n) : !kinds.length || kinds.includes(n.kind)));
-  const fresh = shown.filter((n) => openedSeen && n.at > openedSeen).length;
+  const alerts = lineupAlerts(me);
+  const badge = unread + alerts.filter((a) => a.urgent).length;
+  const tabs: [string, string, Note[]][] = [
+    ["all", "ყველა", notes],
+    ["new", "ახალი", notes.filter(isUnread)],
+    ...(me && !prefs.mineOnly ? [["mine", "ჩემი გუნდი", notes.filter(isMine)] as [string, string, Note[]]] : []),
+    ...GROUPS.map((g) => [g.id, g.label, notes.filter((n) => g.kinds.includes(n.kind))] as [string, string, Note[]]),
+  ];
+  const visible = tabs.filter(([id, , l]) => id === "all" || l.length > 0);
+  const [active, , shown] = visible.find(([id]) => id === filter) ?? visible[0];
   const groups: [string, Note[]][] = [];
   for (const n of shown) {
     const b = bucket(n.at);
@@ -166,86 +141,50 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
 
   return (
     <div ref={box} className="relative">
-      <Button
-        variant="outline"
-        size="icon"
-        className="relative h-9 w-9 rounded-xl bg-transparent"
-        aria-label={`შეტყობინებები${unread ? `, ${unread} ახალი` : ""}`}
-        aria-expanded={open}
-        onClick={toggle}
-      >
+      <Button variant="outline" size="icon" className="relative h-9 w-9 rounded-xl bg-transparent" aria-label={`შეტყობინებები${badge ? `, ${badge} ახალი` : ""}`} aria-expanded={open} onClick={() => { setSettings(false); setOpen(!open); }}>
         <Bell className="h-4 w-4" />
-        {unread > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[hsl(var(--red))] px-1 text-[11px] font-semibold text-white tabular">
-            {unread > 9 ? "9+" : unread}
-          </span>
-        )}
+        {badge > 0 && <span className="nt-badge tabular">{badge > 9 ? "9+" : badge}</span>}
       </Button>
       {open &&
         createPortal(
-          <div
-            ref={panel}
-            role="dialog"
-            aria-label="შეტყობინებები"
-            className="fixed inset-0 z-[70] flex flex-col bg-secondary pt-[env(safe-area-inset-top)] animate-in fade-in slide-in-from-bottom-4 sm:inset-auto sm:right-4 sm:top-[4.5rem] sm:max-h-[min(80vh,680px)] sm:w-[420px] sm:rounded-2xl sm:border sm:border-white/10 sm:pt-0 sm:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] sm:slide-in-from-top-2"
-          >
-            <div className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-4">
-              <div className="text-lg font-semibold sm:text-base">შეტყობინებები</div>
-              {fresh > 0 && <span className="whitespace-nowrap rounded-full bg-[hsl(var(--red))] px-1.5 text-[11px] font-semibold text-white tabular">{fresh} ახალი</span>}
-              <div className="ml-auto flex items-center gap-1">
-                {fresh > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setOpenedSeen(new Date().toISOString())}
-                    aria-label="ყველა წაკითხულია"
-                    className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
-                  >
-                    <CheckCheck className="h-4 w-4" /> <span className="hidden min-[380px]:inline">წაკითხულია</span>
-                  </button>
-                )}
-                <button type="button" onClick={() => setOpen(false)} aria-label="დახურვა" className="rounded-full bg-white/[0.06] p-2 text-muted-foreground hover:text-foreground sm:bg-transparent sm:p-1.5">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+          <div ref={panel} role="dialog" aria-label="შეტყობინებები" className="nt animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-top-2">
+            <div className="nt-top">
+              {settings && <button type="button" onClick={() => setSettings(false)} aria-label="უკან" className="nt-icon -ml-2"><ArrowLeft className="h-5 w-5" /></button>}
+              <h2>{settings ? "რა გამოჩნდეს" : "შეტყობინებები"}</h2>
+              <span className="ml-auto flex items-center gap-1">
+                {!settings && unread > 0 && <button type="button" onClick={markAll} className="nt-read"><CheckCheck className="h-4 w-4" /> წავიკითხე</button>}
+                {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="პარამეტრები" className="nt-icon"><Settings2 className="h-[18px] w-[18px]" /></button>}
+                <button type="button" onClick={() => setOpen(false)} aria-label="დახურვა" className="nt-icon"><X className="h-5 w-5" /></button>
+              </span>
             </div>
-            <div className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {(me ? [FILTERS[0], ["mine", "ჩემი", []] as (typeof FILTERS)[number], ...FILTERS.slice(1)] : FILTERS).map(([id, label, k]) => {
-                const n = id === "mine" ? notes.filter(isMine).length : k.length ? notes.filter((x) => k.includes(x.kind)).length : notes.length;
-                if (id !== "all" && !n) return null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setFilter(id)}
-                    className={cn(
-                      "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors",
-                      filter === id ? "border-white bg-white text-black" : "border-white/10 text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {label}
-                    <span className={cn("tabular", filter === id ? "text-black/50" : "text-muted-foreground/60")}>{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-white/[0.06] px-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-2">
-              {shown.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-3 py-16 text-center text-sm text-muted-foreground">
-                  <Bell className="h-6 w-6 opacity-40" />
-                  ჯერ არაფერია.
+            {settings ? <Preferences prefs={prefs} hasTeam={!!me} onChange={setPrefs} /> : (
+              <>
+                <div className="nt-tabs" role="group" aria-label="ფილტრი">
+                  {visible.map(([id, label, l]) => (
+                    <button key={id} type="button" aria-pressed={active === id} onClick={() => setFilter(id)}>{label}{id !== "all" && <span className="tabular">{l.length}</span>}</button>
+                  ))}
                 </div>
-              ) : (
-                groups.map(([label, list]) => (
-                  <div key={label}>
-                    <div className="sticky top-0 z-10 bg-secondary px-3 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">{label}</div>
-                    {list.map((n) => (
-                      <Item key={n.id} n={n} unread={!!openedSeen && n.at > openedSeen} onGo={() => setOpen(false)} />
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="hidden shrink-0 border-t border-white/[0.06] px-4 py-2.5 text-[11px] text-muted-foreground sm:block">ESPN-იდან, ახლდება ყოველ წუთს</div>
+                <div className="nt-list">
+                  {alerts.length > 0 && (active === "all" || active === "mine") && (
+                    <section className="nt-alerts">
+                      <h3>შენი შემადგენლობა ყურადღებას ითხოვს</h3>
+                      {alerts.map((a) => (
+                        <Link key={a.pid} to={`/player/${a.pid}`} onClick={() => setOpen(false)}>
+                          <Face pid={a.pid} pro={a.pro} size={42} />
+                          <span className="min-w-0 flex-1"><b className={a.urgent ? "text-loss" : "text-gold"}>{a.title}</b><span>{a.body}</span></span>
+                        </Link>
+                      ))}
+                    </section>
+                  )}
+                  {shown.length === 0 ? <p className="px-5 py-16 text-center text-sm text-muted-foreground">ჯერ არაფერია.</p> : groups.map(([label, list]) => (
+                    <section key={label}>
+                      <h3 className="nt-day">{label}</h3>
+                      {list.map((n) => <Item key={n.id} n={n} unread={isUnread(n)} onGo={(close) => { markRead(n.id); if (close) setOpen(false); }} />)}
+                    </section>
+                  ))}
+                </div>
+              </>
+            )}
           </div>,
           document.body,
         )}
