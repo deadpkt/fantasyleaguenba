@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import "./player.css";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Activity, ArrowLeftRight, Award, BarChart3, CalendarRange, Crown, Lock, Shirt, Swords, TrendingUp } from "lucide-react";
 import { useData } from "@/lib/league";
 import { clean, fmt, plain } from "@/lib/format";
 import { espnImage } from "@/lib/logos";
-import { NBA, nbaLogo } from "@/lib/nba";
+import { NBA, nbaLogo, nbaSurface, nbaTint } from "@/lib/nba";
 import { cn } from "@/lib/utils";
 import { injuryLabel, isOut } from "@/lib/injury";
 import { useTradeBlock } from "@/components/league/TradeBlock";
@@ -28,7 +28,7 @@ function Photo({ m, size }: { m: Manager; size: number }) {
       src={espnImage(m.logo)}
       alt={clean(m.team)}
       onError={() => setBroken(true)}
-      className="rounded-2xl border-2 border-black object-cover"
+      className="rounded-2xl object-cover"
       style={{ width: size, height: size }}
     />
   );
@@ -71,7 +71,7 @@ function BadgeTile({ b, i }: { b: Achievement; i: number }) {
         {b.icon}
       </span>
       <span className={cn("text-xs font-medium leading-tight", !b.earned && "text-muted-foreground/60")}>{b.name}</span>
-      <span className="text-[10px] leading-tight text-muted-foreground">{b.desc}</span>
+      <span className="text-[11px] leading-tight text-muted-foreground">{b.desc}</span>
       {!b.earned && <Lock className="absolute right-2 top-2 h-3 w-3 text-muted-foreground/40" />}
     </div>
   );
@@ -124,21 +124,6 @@ function Story({ lore, c1, left, right }: { lore: Lore; c1: string; left?: React
   );
 }
 
-/** გვერდის ფონზე — იმ NBA გუნდის ლოგო და ფერები, რომლის გულშემატკივარიცაა */
-function FanBackdrop({ fan, c1, c2 }: { fan: string; c1: string; c2: string }) {
-  return createPortal(
-    <div aria-hidden className="fan-bg pointer-events-none fixed inset-0 z-[1] overflow-hidden">
-      <div
-        className="absolute inset-0"
-        style={{ background: `radial-gradient(70% 60% at 85% 20%, ${c1}30, transparent 70%), radial-gradient(60% 60% at 10% 90%, ${c2}20, transparent 70%)` }}
-      />
-      <img src={nbaLogo(fan)} alt="" className="fan-logo absolute -right-[12vw] top-[8vh] h-[85vh] w-[85vh] max-w-none object-contain opacity-[0.07]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/70" />
-    </div>,
-    document.body,
-  );
-}
-
 type Tab = "overview" | "story" | "rivals" | "badges";
 type RosterFilter = "all" | "active" | "bench" | "injured";
 const TABS: [Tab, string][] = [
@@ -149,6 +134,7 @@ const TABS: [Tab, string][] = [
 ];
 
 /** გუნდის სეზონის სტატისტიკა (ESPN-ის ცხრილიდან) */
+const ROSTER_STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TO", "FG%", "FT%"];
 const TEAM_STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TO"];
 
 export default function TeamProfile() {
@@ -162,8 +148,7 @@ export default function TeamProfile() {
   if (!m) return <Navigate to="/managers" replace />;
 
   const nba = m.fan ? NBA[m.fan] : undefined;
-  const c1 = nba?.primary ?? "#f97316";
-  const c2 = nba?.secondary ?? "#3b82f6";
+  const c1 = nbaTint(m.fan);
   const row = (data.current.table ?? []).find((r) => r.tid === m.tid);
   const rank = row?.seed || data.current.standings.findIndex((t) => same(t.name, m.team)) + 1;
   const cur = row ?? data.current.standings.find((t) => same(t.name, m.team));
@@ -223,69 +208,38 @@ export default function TeamProfile() {
   const visibleRoster = roster.filter((p) => rosterFilter === "all" || (rosterFilter === "active" ? p.slot !== "BE" && p.slot !== "IR" : rosterFilter === "bench" ? p.slot === "BE" || p.slot === "IR" : Boolean(p.injury)));
 
   return (
-    <div className="space-y-6 pb-4 pt-8 md:pt-12">
-      {m.fan && <FanBackdrop key={m.fan} fan={m.fan} c1={c1} c2={c2} />}
-
-      {/* ჰერო */}
-      <section className="profile-hero team-profile-hero hero-in overflow-hidden rounded-2xl border border-white/[0.08] bg-card/95">
-        {/* გუნდის ფერები: ორი სუფთა ზოლი */}
-        <div className="flex h-1">
-          <div className="flex-[3]" style={{ background: c1 }} />
-          <div className="flex-[2]" style={{ background: c2 }} />
-        </div>
-        <div className="space-y-6 p-5 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="shrink-0 self-start rounded-2xl border border-white/10 p-1 sm:self-auto">
-              <Photo m={m} size={96} />
+    <div className="space-y-5 pb-4 pt-6">
+      <section className="pl-hero hero-in" style={{ background: nbaSurface(m.fan, 72) }}>
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-8">
+          <Photo m={m} size={104} />
+          <div className="min-w-0 flex-1">
+            <h1>{clean(m.team)}</h1>
+            <div className="pl-meta">
+              {nba && <span className="flex items-center gap-2"><img src={nbaLogo(m.fan!)} alt="" className="h-6 w-6 object-contain" />{nba.name}</span>}
+              {rank > 0 && <span>#{rank} ცხრილში</span>}
+              {m.titles > 0 && <span className="flex items-center gap-1.5"><Crown className="h-4 w-4" />{m.titles}× ჩემპიონი</span>}
+              {m.rookie && <span>პირველი სეზონი</span>}
             </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <h1 className="break-words text-4xl font-semibold tracking-tight sm:text-5xl">{clean(m.team)}</h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                <span className="font-mono">{m.abbrev}</span>
-                {nba && (
-                  <span className="flex items-center gap-1.5">
-                    <img src={nbaLogo(m.fan!)} alt="" className="h-4 w-4 rounded-full bg-white object-contain p-[1px]" />
-                    {nba.name}
-                  </span>
-                )}
-                {rank > 0 && <span>#{rank} ცხრილში</span>}
-                {m.titles > 0 && (
-                  <span className="flex items-center gap-1 text-gold">
-                    <Crown className="h-3.5 w-3.5" /> {m.titles}× ჩემპიონი
-                  </span>
-                )}
-                {m.rookie && <span className="text-gold">Rookie</span>}
-              </div>
-            </div>
-            {m.ovr != null && (
-              <div className="text-left sm:text-right">
-                <div className="text-4xl font-semibold leading-none tabular">
-                  <CountUp value={m.ovr} />
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">OVR რეიტინგი</div>
-              </div>
-            )}
           </div>
-
-          {/* სტატისტიკა ერთ ხაზზე */}
-          <dl className="grid grid-cols-2 gap-y-4 border-t border-white/[0.08] pt-5 sm:grid-cols-3 lg:grid-cols-6">
-            {(
-              [
-                [data.current.label, cur ? `${cur.w}-${cur.l}` : "-"],
-                ["ქულა სეზონში", seasonPts ? fmt(Math.round(seasonPts)) : "-"],
-                ["კარიერა", m.rookie ? "-" : `${m.w}-${m.l}`],
-                ["მოგება %", at && at.w + at.l > 0 ? `${(at.pct * 100).toFixed(1)}%` : "-"],
-                ["საუკეთესო კვირა", m.best_week ? fmt(m.best_week) : "-"],
-                ["პლეიოფი", m.rookie ? "-" : String(m.playoffs)],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="profile-metric border-l border-white/[0.08] pl-4">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          {m.ovr != null && (
+            <div className="sm:text-right">
+              <div className="score text-6xl leading-none"><CountUp value={m.ovr} /></div>
+              <div className="mt-1 text-xs text-white/80">OVR რეიტინგი</div>
+            </div>
+          )}
         </div>
+        <dl className="pl-strip pl-strip-6">
+          {(
+            [
+              [data.current.label, cur ? `${cur.w}-${cur.l}` : "-"],
+              ["ქულა სეზონში", seasonPts ? fmt(Math.round(seasonPts)) : "-"],
+              ["კარიერა", m.rookie ? "-" : `${m.w}-${m.l}`],
+              ["მოგება %", at && at.w + at.l > 0 ? `${(at.pct * 100).toFixed(1)}%` : "-"],
+              ["საუკეთესო კვირა", m.best_week ? fmt(m.best_week) : "-"],
+              ["პლეიოფი", m.rookie ? "-" : String(m.playoffs)],
+            ] as const
+          ).map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="score">{value}</dd></div>)}
+        </dl>
       </section>
 
       {/* ჩანართები */}
@@ -308,7 +262,7 @@ export default function TeamProfile() {
 
       <div key={tab} className="page-in space-y-6">
         {tab === "overview" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+          <div className="space-y-6">
             {/* როსტერი */}
             <Section
               icon={<Shirt className="h-4 w-4" />}
@@ -326,52 +280,48 @@ export default function TeamProfile() {
                       </button>
                     ))}
                   </div>
-                  {visibleRoster.length === 0 ? <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">ამ ფილტრში მოთამაშე არ არის.</p> : visibleRoster.map((p) => (
-                    <Link
-                      key={p.pid}
-                      to={`/player/${p.pid}`}
-                      className={cn("flex items-center gap-3 rounded-xl border border-white/[0.06] p-2.5 transition-colors hover:border-white/20", isOut(p.injury) && "opacity-60")}
-                    >
-                      <span className="relative shrink-0 self-start">
-                        <PlayerPhoto pid={p.pid} className="h-11 w-11 rounded-full bg-muted object-cover" />
-                        {p.slot && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-zinc-800 px-1 font-mono text-[9px] leading-4 text-muted-foreground">{p.slot}</span>}
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold">{p.name}</span>
-                          {p.injury && <span className="shrink-0 rounded bg-loss/15 px-1 text-[9px] font-semibold text-loss">{injuryLabel(p.injury)}</span>}
-                          {block.blockIds.has(p.pid) && <span className="shrink-0 rounded bg-[hsl(var(--blue))]/15 px-1 text-[9px] font-semibold text-[hsl(var(--blue))]">გასაყიდად</span>}
-                          {block.lockIds.has(p.pid) && <Lock className="h-3 w-3 shrink-0 text-gold" aria-label="ხელშეუხებელი" />}
-                        </div>
-                        <div className="truncate text-[11px] text-muted-foreground">
-                          {p.pos} · {p.pro}
-                          {p.week_left > 0 && <span> · {p.week_left} თამ. ამ კვირაში</span>}
-                        </div>
-                        {p.season_line && p.gp > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {(["PTS", "REB", "AST", "STL", "BLK", "3PM", "TO", "FG%", "FT%"] as const).map((k) => {
-                              const value = p.season_line![k];
-                              return (
-                                <span key={k} className="inline-flex items-baseline gap-1 rounded-md border border-white/[0.04] bg-white/[0.035] px-1.5 py-0.5 text-[10px] tabular">
-                                  <span className="font-semibold">{k.includes("%") ? `${(value * 100).toFixed(0)}%` : value.toFixed(1)}</span>
-                                  <span className="text-[9px] text-muted-foreground">{k}</span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <div className="text-lg font-semibold leading-none tabular">{p.total ? fmt(p.total) : "-"}</div>
-                        <div className="mt-1 text-[10px] text-muted-foreground tabular">{p.gp ? `${p.avg} × ${p.gp}` : `პროგ. ${p.per_game}`}</div>
-                      </div>
-                    </Link>
-                  ))}
+                  {visibleRoster.length === 0 ? <p className="py-4 text-sm text-muted-foreground">ამ ფილტრში მოთამაშე არ არის.</p> : (
+                    <div className="overflow-x-auto [scrollbar-width:thin]">
+                      <table className="pl-table min-w-[900px]">
+                        <thead><tr><th>მოთამაშე</th><th>ჯამი</th><th>თამაშზე</th><th>თამაში</th><th>ამ კვირაში</th>{ROSTER_STATS.map((k) => <th key={k}>{k}</th>)}</tr></thead>
+                        <tbody>
+                          {visibleRoster.map((p) => (
+                            <tr key={p.pid}>
+                              <td>
+                                <Link to={`/player/${p.pid}`} className="flex w-44 items-center gap-3 hover:underline sm:w-64">
+                                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted"><PlayerPhoto pid={p.pid} className="h-full w-full" /></span>
+                                  <span className="min-w-0">
+                                    <span className="flex items-center gap-1.5">
+                                      <span className={cn("truncate font-semibold", isOut(p.injury) && "text-muted-foreground")}>{p.name}</span>
+                                      {block.lockIds.has(p.pid) && <Lock className="h-3 w-3 shrink-0 text-gold" aria-label="ხელშეუხებელი" />}
+                                    </span>
+                                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      {[p.slot, p.pro].filter(Boolean).join(" · ")}
+                                      {p.injury && <b className="text-loss">{injuryLabel(p.injury)}</b>}
+                                      {block.blockIds.has(p.pid) && <b className="text-[hsl(var(--blue))]">გასაყიდად</b>}
+                                    </span>
+                                  </span>
+                                </Link>
+                              </td>
+                              <td className="is-key">{p.total ? fmt(p.total) : "-"}</td>
+                              <td className="is-key">{p.gp ? p.avg : <span title="პროგნოზი" className="font-normal text-muted-foreground">~{p.per_game}</span>}</td>
+                              <td className="text-muted-foreground">{p.gp}</td>
+                              <td className="text-muted-foreground">{p.week_left > 0 ? `დარჩა ${p.week_left}` : "-"}</td>
+                              {ROSTER_STATS.map((k) => {
+                                const v = p.gp > 0 ? p.season_line?.[k] : undefined;
+                                return <td key={k} className="text-muted-foreground">{v == null ? "-" : k.includes("%") ? (v * 100).toFixed(1) : v.toFixed(1)}</td>;
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </Section>
 
-            <div className="space-y-6">
+            <div className="gap-6 lg:columns-2 [&>*]:mb-6 [&>*]:break-inside-avoid">
               {moves.length > 0 && (
                 <Section icon={<Activity className="h-4 w-4" />} title="ბოლო ფენტეზი აქტივობა" sub="ESPN-ზე დაფიქსირებული ცვლილებები">
                   <div className="space-y-2">
@@ -380,8 +330,8 @@ export default function TeamProfile() {
                       const dropped = a.dropped?.length ? a.dropped : [];
                       const trade = a.kind === "trade" || a.kind === "trade_review";
                       return (
-                        <div key={a.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                        <div key={a.id} className="rounded-xl bg-white/[0.045] p-3">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                             <span className="font-medium uppercase tracking-wide">{trade ? a.kind === "trade_review" ? "ტრეიდი განხილვაშია" : "ტრეიდი დასრულდა" : added.length ? "მოთამაშე აიყვანა" : "მოთამაშე გაუშვა"}</span>
                             <time dateTime={a.date}>{new Date(a.date).toLocaleDateString("ka-GE", { day: "numeric", month: "short" })}</time>
                           </div>
@@ -428,7 +378,7 @@ export default function TeamProfile() {
                           <div className="w-0.5 bg-card" />
                           <div className="flex-1 bg-[hsl(var(--blue))]" />
                         </div>
-                        <div className="flex justify-between text-[10px] text-muted-foreground tabular">
+                        <div className="flex justify-between text-[11px] text-muted-foreground tabular">
                           <span>{mine ? `${mine.games_left} თამაში დარჩა` : ""}</span>
                           <span>
                             პროგნოზი {mine ? fmt(Math.round(mine.final)) : "-"} : {theirs ? fmt(Math.round(theirs.final)) : "-"}
@@ -488,7 +438,7 @@ export default function TeamProfile() {
                 ) : (
                   <div className="space-y-2">
                     {trades.map((t, i) => (
-                      <div key={i} className="rounded-lg border border-white/10 p-3 text-sm">
+                      <div key={i} className="rounded-xl bg-white/[0.045] p-3 text-sm">
                         <div className="mb-1 text-xs text-muted-foreground">
                           {new Date(t.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
                           {t.pending && <span className="ml-2 rounded bg-white/10 px-1.5 text-foreground">განხილვაში</span>}
@@ -515,7 +465,7 @@ export default function TeamProfile() {
                 <ol className="relative space-y-3 border-l border-white/10 pl-4">
                   {m.seasons.map((x) => (
                     <li key={x.season} className="relative">
-                      <span className={cn("absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-black", x.champ ? "bg-gold" : "bg-white/30")} />
+                      <span className={cn("absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[hsl(var(--card))]", x.champ ? "bg-gold" : "bg-white/30")} />
                       <div className="flex items-center gap-2 text-sm">
                         <span className="font-mono text-muted-foreground">{x.season}</span>
                         <span className="font-medium">{x.rec}</span>

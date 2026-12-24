@@ -9,8 +9,8 @@ export default function SubNav() {
   if (!sec || sec.pages.length < 2) return null;
 
   return (
-    <div className="site-subnav -mx-4 overflow-x-auto px-4 pt-6 [scrollbar-width:none] md:pt-8 [&::-webkit-scrollbar]:hidden">
-      <nav className="inline-flex gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+    <div className="site-subnav -mx-4 overflow-x-auto px-4 pt-4 [scrollbar-width:none] md:pt-5 [&::-webkit-scrollbar]:hidden">
+      <nav className="inline-flex gap-1">
         {sec.pages.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
@@ -19,7 +19,7 @@ export default function SubNav() {
               cn(
                 "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200",
                 isActive
-                  ? "bg-white/[0.1] text-foreground"
+                  ? "bg-foreground font-medium text-background"
                   : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
               )
             }

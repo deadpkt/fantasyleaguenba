@@ -90,7 +90,7 @@ function Item({ n, unread, onGo }: { n: Note; unread: boolean; onGo: () => void 
     <div className={cn("flex gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.04]", unread && "bg-white/[0.035]")}>
       <Avatar n={n} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-[10px]">
+        <div className="flex items-center gap-2 text-[11px]">
           <span className="font-semibold uppercase tracking-wide" style={{ color: `hsl(var(${color}))` }}>
             {label}
           </span>
@@ -176,7 +176,7 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[hsl(var(--red))] px-1 text-[10px] font-semibold text-white tabular">
+          <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[hsl(var(--red))] px-1 text-[11px] font-semibold text-white tabular">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -187,7 +187,7 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
             ref={panel}
             role="dialog"
             aria-label="შეტყობინებები"
-            className="fixed inset-0 z-[70] flex flex-col bg-zinc-950 pt-[env(safe-area-inset-top)] animate-in fade-in slide-in-from-bottom-4 sm:inset-auto sm:right-4 sm:top-[4.5rem] sm:max-h-[min(80vh,680px)] sm:w-[420px] sm:rounded-2xl sm:border sm:border-white/10 sm:pt-0 sm:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] sm:slide-in-from-top-2"
+            className="fixed inset-0 z-[70] flex flex-col bg-secondary pt-[env(safe-area-inset-top)] animate-in fade-in slide-in-from-bottom-4 sm:inset-auto sm:right-4 sm:top-[4.5rem] sm:max-h-[min(80vh,680px)] sm:w-[420px] sm:rounded-2xl sm:border sm:border-white/10 sm:pt-0 sm:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] sm:slide-in-from-top-2"
           >
             <div className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-4">
               <div className="text-lg font-semibold sm:text-base">შეტყობინებები</div>
@@ -237,7 +237,7 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
               ) : (
                 groups.map(([label, list]) => (
                   <div key={label}>
-                    <div className="sticky top-0 z-10 bg-zinc-950 px-3 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">{label}</div>
+                    <div className="sticky top-0 z-10 bg-secondary px-3 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">{label}</div>
                     {list.map((n) => (
                       <Item key={n.id} n={n} unread={!!openedSeen && n.at > openedSeen} onGo={() => setOpen(false)} />
                     ))}

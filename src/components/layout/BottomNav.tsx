@@ -11,7 +11,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="მთავარი მენიუ"
-      className="bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid h-[4.25rem]" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
         {TABS.map((s) => {
@@ -22,9 +22,9 @@ export default function BottomNav() {
               key={s.label}
               to={s.pages[0].to}
               aria-current={on ? "page" : undefined}
-              className={cn("flex flex-col items-center justify-center gap-1 text-[10px] transition-colors", on ? "text-foreground" : "text-muted-foreground")}
+              className={cn("flex flex-col items-center justify-center gap-1 text-[11px] transition-colors", on ? "text-foreground" : "text-muted-foreground")}
             >
-              <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", on && "bg-white/[0.1]")}>
+              <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", on && "bg-foreground text-background")}>
                 <Icon className="h-[18px] w-[18px]" strokeWidth={on ? 2.2 : 1.8} />
               </span>
               {s.label}

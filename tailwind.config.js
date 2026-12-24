@@ -8,7 +8,7 @@ export default {
     container: { center: true, padding: "1rem", screens: { "2xl": "1200px" } },
     extend: {
       fontFamily: {
-        sans: ["Geist", "Noto Sans Georgian", "system-ui", "sans-serif"],
+        sans: ["Figtree", "Noto Sans Georgian", "system-ui", "sans-serif"],
         mono: ["Geist Mono", "ui-monospace", "monospace"],
       },
       colors: {
@@ -29,6 +29,8 @@ export default {
         gold: "hsl(var(--gold))",
       },
       borderRadius: {
+        "2xl": "1rem",
+        xl: "0.75rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

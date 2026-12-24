@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, type ComponentType, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useLeague } from "@/lib/useLeague";
 import { LeagueProvider } from "@/lib/league";
 import { Skeleton } from "@/components/ui/skeleton";
-import SiteHeader from "@/components/layout/SiteHeader";
+import SiteHeader, { sectionOf } from "@/components/layout/SiteHeader";
+import Scoreboard, { pairsFromLeague } from "@/components/league/Scoreboard";
+import { useData } from "@/lib/league";
 import Footer from "@/components/layout/Footer";
-import Backdrop from "@/components/layout/Backdrop";
+import Snow from "@/components/layout/Snow";
 import SiteFx, { PageTransition } from "@/components/layout/SiteFx";
 import Home from "@/pages/Home";
 
@@ -71,7 +73,7 @@ function PageSkeleton() {
       <div className="space-y-3"><Skeleton className="h-3 w-24" /><Skeleton className="h-10 w-64 max-w-full" /><Skeleton className="h-4 w-96 max-w-full" /></div>
       <div className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
       <Skeleton className="h-56" />
-      <div className="space-y-2 rounded-2xl border border-border/70 bg-card p-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+      <div className="space-y-2 rounded-2xl bg-card p-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
     </div>
   );
 }
@@ -100,21 +102,12 @@ function Loading({ error }: { error?: string }) {
   );
 }
 
-function Snowfall() {
-  return (
-    <div className="winter-snowfall" aria-hidden="true">
-      {Array.from({ length: 40 }, (_, i) => (
-        <i key={i} style={{
-          "--flake-x": `${(i * 47.3) % 100}%`,
-          "--flake-y": `${(i * 29) % 100}%`,
-          "--flake-size": `${2 + (i % 5)}px`,
-          "--flake-duration": `${8 + ((i * 7) % 10)}s`,
-          "--flake-delay": `-${((i * 13) % 140) / 10}s`,
-          "--flake-drift": `${((i * 23) % 80) - 40}px`,
-        } as CSSProperties} />
-      ))}
-    </div>
-  );
+/** კვირის ტაბლო სეზონის გვერდებზე (მთავარს და Live-ს თავისი აქვს; ტელეფონზე ადგილს არ ვხარჯავთ) */
+function WeekBar() {
+  const data = useData();
+  const label = sectionOf(useLocation().pathname)?.label;
+  if (!data.current.drafted || label !== "სეზონი") return null;
+  return <div className="hidden pt-5 lg:block"><Scoreboard pairs={pairsFromLeague(data)} /></div>;
 }
 
 export default function App() {
@@ -123,9 +116,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className={isHolidaySeason() ? "site-shell holiday-season" : "site-shell"}>
-      {isHolidaySeason() && <Snowfall />}
       <ScrollTop />
-      <Backdrop />
       <SiteFx />
       {state.status !== "ready" ? (
         <>
@@ -136,6 +127,7 @@ export default function App() {
         <LeagueProvider data={state.data}>
           <SiteHeader league={state.data.league} season={state.data.current.label} data={state.data} />
           <main className="container relative z-10 min-h-[60vh]">
+            <WeekBar />
             <SubNav />
             <RouteErrorBoundary>
             <PageTransition>
@@ -167,6 +159,7 @@ export default function App() {
             </RouteErrorBoundary>
           </main>
           <Footer league={state.data.league} season={state.data.current.label} updatedAt={state.data.updated_at} />
+          {isHolidaySeason() && <Snow />}
           <InstallBanner />
           <BottomNav />
         </LeagueProvider>

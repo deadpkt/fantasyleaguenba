@@ -16,7 +16,7 @@ export default function Footer({ league, season, updatedAt }: { league: string; 
       <div className="container grid grid-cols-2 gap-x-6 gap-y-8 py-8 md:grid-cols-[1.4fr_repeat(3,1fr)] md:py-10">
         <div className="col-span-2 space-y-3 md:col-span-1">
           <Link to="/" className="flex items-center gap-3">
-            <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl border border-white/10" />
+            <img src="/logo.svg" alt="" className="h-10 w-10" />
             <span>
               <span className="block font-semibold capitalize">{clean(league)}</span>
               <span className="block text-xs text-muted-foreground">Fantasy NBA · {season}</span>

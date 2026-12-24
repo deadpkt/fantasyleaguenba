@@ -169,7 +169,7 @@ def build(league):
         players = [player(p, tid) for p in lineup]
         now = {p["pid"] for p in players}
         # ვინც ამ კვირაში ამ გუნდისთვის ითამაშა და მერე ტრეიდით/გაშვებით წავიდა (ქულა გუნდს რჩება)
-        departed = [{"name": p.name, "pid": p.playerId, "points": round(float(getattr(p, "points", 0) or 0), 1)}
+        departed = [{"name": p.name, "pid": p.playerId, "points": round(float(getattr(p, "points", 0) or 0), 1), "line": _line(p)}
                     for (wt, pid), p in week.items() if wt == tid and pid not in now and getattr(p, "points", 0)]
         starters = sorted([p for p in players if p["slot"] not in BENCH], key=lambda p: (-p["today"], -p["points"]))
         bench = sorted([p for p in players if p["slot"] in BENCH], key=lambda p: -p["points"])

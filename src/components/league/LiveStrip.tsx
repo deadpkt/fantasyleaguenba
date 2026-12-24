@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
 import type { LiveData } from "@/types";
-import { useApi } from "@/lib/useApi";
 import { clean } from "@/lib/format";
-import { normalizeLive } from "@/lib/normalize";
 import { PlayerPhoto } from "@/components/league/team";
 
 const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -25,13 +23,13 @@ export function LiveNow({ data }: { data: LiveData }) {
           <Link
             key={p.pid}
             to={`/player/${p.pid}`}
-            className="flex w-40 shrink-0 items-center gap-2.5 rounded-xl border border-[hsl(var(--red))]/25 bg-[hsl(var(--red))]/[0.04] p-2.5 transition-colors hover:border-[hsl(var(--red))]/50"
+            className="flex w-52 shrink-0 items-center gap-2.5 rounded-xl border border-[hsl(var(--red))]/25 bg-[hsl(var(--red))]/[0.04] p-2.5 transition-colors hover:border-[hsl(var(--red))]/50"
           >
             <PlayerPhoto pid={p.pid} className="h-10 w-10 shrink-0 rounded-full bg-muted object-cover" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-xs font-semibold">{p.name.split(" ").slice(-1)[0]}</span>
-              <span className="block truncate text-[10px] text-muted-foreground">{clean(team)}</span>
-              <span className="block text-[10px] text-[hsl(var(--red))] tabular">{p.today_line?.MIN ?? 0}'</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{clean(team)}</span>
+              <span className="block text-[11px] text-[hsl(var(--red))] tabular">{p.today_line?.MIN ?? 0}'</span>
             </span>
             <span className="text-lg font-semibold tabular">{pts(p.today)}</span>
           </Link>
@@ -39,11 +37,4 @@ export function LiveNow({ data }: { data: LiveData }) {
       </div>
     </section>
   );
-}
-
-/** მთავარ გვერდზე: იგივე ზოლი, საკუთარი ჩატვირთვით (ჩანს მხოლოდ მაშინ, როცა ვინმე თამაშობს) */
-export default function LiveStrip() {
-  const { state } = useApi<LiveData>("/api/live", 30_000);
-  if (state.status !== "ready") return null;
-  return <LiveNow data={normalizeLive(state.data)} />;
 }

@@ -39,3 +39,17 @@ export const NBA: Record<string, NbaTeam> = {
 };
 
 export const nbaLogo = (abbr: string) => `https://a.espncdn.com/i/teamlogos/nba/500/${abbr}.png`;
+
+/** espn-api-ის კოდი (GSW, NOP...) → ESPN-ის ლოგოს/ფერების კოდი (gs, no...) */
+const CODE: Record<string, string> = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", UTAH: "utah", WAS: "wsh", PHL: "phi", PHO: "phx" };
+export const nbaCode = (pro: string) => CODE[pro.toUpperCase()] ?? pro.toLowerCase();
+export const nbaTeam = (pro: string | null | undefined) => (pro ? NBA[nbaCode(pro)] : undefined);
+
+/** ფონად გამოსაყენებელი ფერი: ძალიან მუქ ოფიციალურ ფერს გუნდის უფრო ცოცხალი ფერი ცვლის */
+const TINT: Record<string, string> = {
+  bkn: "#5b6068", cha: "#00788C", den: "#1d4f91", ind: "#0b4a9e", mil: "#00703c", min: "#236192", no: "#0a4a8f",
+  phx: "#e56020", sa: "#6d757d", utah: "#5b2b8c", wsh: "#c8102e",
+};
+export const nbaTint = (code: string | null | undefined) => (code ? TINT[code] ?? NBA[code]?.primary : undefined) ?? "#4a4e57";
+/** იგივე ფერი ჩაბნელებული, რომ თეთრი ტექსტი ყოველთვის იკითხებოდეს */
+export const nbaSurface = (code: string | null | undefined, share = 68) => `color-mix(in srgb, ${nbaTint(code)} ${share}%, #121316)`;

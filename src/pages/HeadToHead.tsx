@@ -75,7 +75,7 @@ export default function HeadToHead() {
             {seasonOptions.map((season, index) => (
               <TabsTrigger key={season.label} value={season.label} className="shrink-0 whitespace-nowrap px-3">
                 {index === 0 ? "მიმდინარე" : index === 1 ? "წინა სეზონი" : season.label}
-                {index < 2 && <span className="ml-1.5 text-[10px] opacity-70">{season.label}</span>}
+                {index < 2 && <span className="ml-1.5 text-[11px] opacity-70">{season.label}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -112,7 +112,7 @@ export default function HeadToHead() {
               className="grid w-max min-w-full items-center gap-1 text-sm tabular-nums"
               style={{ gridTemplateColumns: `minmax(9rem, 12rem) repeat(${teams.length}, 4.25rem)` }}
             >
-              <div role="columnheader" className="sticky left-0 z-20 flex h-10 items-end bg-card px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <div role="columnheader" className="sticky left-0 z-20 flex h-10 items-end bg-card px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 გუნდი
               </div>
               {teams.map((team) => (

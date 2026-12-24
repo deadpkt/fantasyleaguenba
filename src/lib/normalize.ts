@@ -98,5 +98,9 @@ export function normalizePlayer(d: PlayerCard): PlayerCard {
     upcoming: d.upcoming ?? [],
     drafts: d.drafts ?? [],
     news: d.news ?? [],
+    bio: d.bio ?? null,
+    ranks: d.ranks ?? [],
+    awards: d.awards ?? [],
+    career: d.career ?? null,
   };
 }

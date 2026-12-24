@@ -25,7 +25,7 @@ export default function SiteFx() {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }}
       className={cn(
-        "fixed bottom-5 right-5 z-40 hidden h-11 w-11 place-items-center rounded-full border border-white/15 bg-zinc-900 transition-[opacity,transform] duration-300 hover:border-white/30 md:grid",
+        "fixed bottom-5 right-5 z-40 hidden h-11 w-11 place-items-center rounded-full border border-white/15 bg-secondary transition-[opacity,transform] duration-300 hover:border-white/30 md:grid",
         showTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
       )}
     >

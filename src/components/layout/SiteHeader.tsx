@@ -62,8 +62,6 @@ export const SECTIONS: Section[] = [
     ],
   },
 ];
-/** ყველა გვერდი ერთ სიაში (PageHeader-ის აიკონისთვის) */
-export const ROUTES: Page[] = SECTIONS.flatMap((s) => s.pages);
 
 const isActive = (to: string, path: string) => (to === "/" ? path === "/" : path.startsWith(to));
 export const sectionOf = (path: string) =>
@@ -73,7 +71,7 @@ function Brand({ league }: { league: string }) {
   const winter = isHolidaySeason();
   return (
     <NavLink to="/" className="site-brand flex shrink-0 items-center gap-2.5">
-      <img src="/icon-192.png" alt="" className="h-9 w-9 rounded-xl" />
+      <img src="/logo.svg" alt="" className="h-9 w-9" />
       <span className="leading-none">
         <span className="block whitespace-nowrap text-[15px] font-semibold capitalize tracking-tight">{clean(league)}</span>
         <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground", winter && "brand-winter-caption")}>
@@ -94,11 +92,11 @@ function SeasonPill({ season }: { season: string }) {
   );
 }
 
-/** ბმული ნავბარში: აქტიურს ქვემოთ თეთრი ხაზი აქვს (ჰედერის ქვედა კიდეზე) */
+/** ბმული ნავბარში: აქტიურს ჰედერის ქვედა კიდეზე ფერადი ხაზი აქვს */
 const linkCls = (active: boolean) =>
   cn(
     "relative flex h-full items-center gap-1.5 whitespace-nowrap px-3 text-sm transition-colors",
-    active ? "rounded-lg bg-primary/10 text-primary" : "text-muted-foreground hover:rounded-lg hover:bg-accent hover:text-foreground",
+    active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
   );
 
 /** კომპიუტერის მენიუ */
@@ -158,7 +156,7 @@ function NavGroup({ sec, active }: { sec: Section; active: boolean }) {
       </button>
       {open && (
         <div role="menu" className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2">
-          <div className="grid w-[26rem] grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-zinc-950 p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] animate-in fade-in-0 slide-in-from-top-1">
+          <div className="grid w-[26rem] grid-cols-2 gap-1 rounded-2xl border border-border bg-popover p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] animate-in fade-in-0 slide-in-from-top-1">
             {sec.pages.map(({ to, label, icon: PIcon }) => (
               <NavLink
                 key={to}
@@ -183,7 +181,6 @@ function NavGroup({ sec, active }: { sec: Section; active: boolean }) {
 
 export default function SiteHeader({ league, season, data }: { league: string; season: string; data?: LeagueData }) {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const { pathname } = useLocation();
 
@@ -192,7 +189,6 @@ export default function SiteHeader({ league, season, data }: { league: string; s
     let lastY = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
-      setScrolled(y > 8);
       if (Math.abs(y - lastY) < 6) return;
       setHidden(y > lastY && y > 120);
       lastY = y;
@@ -206,12 +202,11 @@ export default function SiteHeader({ league, season, data }: { league: string; s
   return (
     <header
       className={cn(
-        "site-header sticky top-0 z-40 w-full border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,border-color,box-shadow] duration-300 ease-out",
-        scrolled ? "border-white/[0.08] shadow-[0_10px_30px_-20px_rgba(0,0,0,0.9)]" : "border-transparent",
+        "site-header sticky top-0 z-40 w-full bg-background pt-[env(safe-area-inset-top)] transition-transform duration-300 ease-out",
         hidden && !open && "-translate-y-full",
       )}
     >
-      <div className="site-header-inner container flex h-[4.25rem] items-center gap-5">
+      <div className="site-header-inner container flex h-[3.75rem] items-center gap-5">
         <Brand league={league} />
         <DesktopNav />
 
@@ -229,7 +224,7 @@ export default function SiteHeader({ league, season, data }: { league: string; s
             </SheetTrigger>
             <SheetContent side="right" className="site-mobile-sheet flex w-[320px] max-w-[88vw] flex-col border-border bg-card p-0">
               <div className="flex items-center gap-3 border-b border-white/[0.08] p-5">
-                <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
+                <img src="/logo.svg" alt="" className="h-10 w-10" />
                 <div>
                   <SheetTitle className="capitalize">{clean(league)}</SheetTitle>
                   <SheetDescription>Fantasy NBA · {season}</SheetDescription>

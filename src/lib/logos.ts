@@ -23,5 +23,11 @@ export function useFan(name: string): string | null {
   return useContext(AssetsContext).fans[clean(name)] ?? null;
 }
 
+/** იგივე, ოღონდ სიებისთვის: სახელი → NBA გუნდის კოდი */
+export function useFans() {
+  const { fans } = useContext(AssetsContext);
+  return (name: string): string | null => fans[clean(name)] ?? null;
+}
+
 /** NBA მოთამაშის ოფიციალური ფოტო ESPN-დან */
 export const headshot = (pid: number) => `https://a.espncdn.com/i/headshots/nba/players/full/${pid}.png`;

@@ -1,0 +1,52 @@
+/* მოთამაშის დოსიე */
+.pl-hero { position:relative; overflow:hidden; border-radius:24px; color:#fff; }
+.pl-hero-main { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:24px; padding:32px 32px 0; }
+.pl-hero-text { align-self:center; padding-bottom:30px; }
+.pl-hero h1 { font-size:clamp(2.1rem,5.2vw,4.25rem); font-weight:750; line-height:1; letter-spacing:-.05em; overflow-wrap:anywhere; }
+.pl-hero h1 span { display:block; margin-bottom:6px; font-size:.42em; font-weight:500; letter-spacing:-.02em; }
+.pl-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:16px; font-size:14px; }
+.pl-chip { display:inline-flex; align-items:center; gap:8px; padding:6px 12px 6px 7px; border-radius:99px; background:rgb(0 0 0 / .28); font-size:13px; font-weight:550; }
+.pl-photo { width:clamp(150px,30vw,330px); height:clamp(120px,24vw,250px); object-fit:contain; object-position:bottom; }
+.pl-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1px; background:rgb(0 0 0 / .26); }
+.pl-strip>div { min-width:0; padding:16px 8px 16px 20px; }
+.pl-strip dt { font-size:11px; line-height:1.4; color:rgb(255 255 255 / .8); }
+.pl-strip dd { margin-top:4px; font-size:25px; line-height:1.1; }
+.pl-tabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; }
+.pl-tabs::-webkit-scrollbar { display:none; }
+.pl-tabs button { flex:0 0 auto; padding:9px 15px; border-radius:99px; font-size:14px; color:hsl(var(--muted-foreground)); transition:background .15s,color .15s; }
+.pl-tabs button:hover { color:hsl(var(--foreground)); }
+.pl-tabs button[aria-selected=true] { background:hsl(var(--foreground)); color:hsl(var(--background)); font-weight:600; }
+.pl :is(a,button,select):focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+.pl-table { width:100%; text-align:right; font-size:14px; font-variant-numeric:tabular-nums; }
+.pl-table th { padding:0 8px 10px; font-size:12px; font-weight:500; white-space:nowrap; color:hsl(var(--muted-foreground)); }
+.pl-table td { padding:9px 8px; white-space:nowrap; border-top:1px solid hsl(var(--border)); }
+.pl-table :is(th,td):first-child { position:sticky; left:0; z-index:1; padding-left:0; text-align:left; background:hsl(var(--card)); }
+.pl-table .is-key { font-weight:650; color:hsl(var(--foreground)); }
+.pl-table th button { font:inherit; color:inherit; }
+.pl-table th button:hover,.pl-table th[aria-sort] { color:hsl(var(--foreground)); }
+.pl-points { display:grid; grid-template-columns:1fr 1fr; gap:0 36px; }
+.pl-points>div { padding:13px 0; border-top:1px solid hsl(var(--border)); }
+.pl-points>div:nth-child(-n+2) { border-top:0; }
+.pl-points dt { font-size:12px; color:hsl(var(--muted-foreground)); }
+.pl-points dd { margin-top:3px; font-size:15px; line-height:1.55; }
+.pl-chart { position:relative; display:flex; align-items:flex-end; gap:5px; height:190px; margin-top:18px; }
+.pl-bar { position:relative; display:flex; min-width:0; flex:1; height:100%; flex-direction:column; justify-content:flex-end; text-align:center; }
+.pl-bar i { display:block; border-radius:6px 6px 2px 2px; background:hsl(var(--foreground) / .24); }
+.pl-bar.is-up i { background:hsl(var(--win)); }
+.pl-bar b { position:relative; z-index:2; align-self:center; padding:0 3px; margin-bottom:4px; background:hsl(var(--card)); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+.pl-bar small { height:18px; margin-top:6px; overflow:hidden; font-size:10px; color:hsl(var(--muted-foreground)); }
+.pl-avg { position:absolute; inset-inline:0; z-index:1; border-top:1.5px dashed hsl(var(--foreground) / .5); pointer-events:none; }
+.pl-strip-6 { grid-template-columns:repeat(6,minmax(0,1fr)); }
+@media(max-width:1023px) { .pl-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }.pl-strip-6 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:767px) {
+  .pl-hero { border-radius:20px; }
+  .pl-hero-main { gap:4px; padding:20px 0 0 18px; }
+  .pl-hero-text { align-self:start; padding-bottom:18px; }
+  .pl-photo { width:138px; height:150px; object-fit:cover; object-position:center top; }
+  .pl-strip>div { padding:12px 4px 12px 14px; }
+  .pl-strip dd { font-size:19px; }
+  .pl-points { grid-template-columns:1fr; }
+  .pl-points>div:nth-child(2) { border-top:1px solid hsl(var(--border)); }
+  .pl-chart { gap:3px; }
+  .pl-chart.is-dense :is(b,small) { display:none; }
+}

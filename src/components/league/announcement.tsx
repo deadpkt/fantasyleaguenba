@@ -211,7 +211,7 @@ export function Reactions({
       {open && (
         <div
           role="menu"
-          className="react-picker absolute bottom-full left-0 z-30 mb-2 flex items-center gap-0.5 rounded-2xl border border-white/15 bg-zinc-900 p-1.5 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]"
+          className="react-picker absolute bottom-full left-0 z-30 mb-2 flex items-center gap-0.5 rounded-2xl border border-white/15 bg-secondary p-1.5 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           {EMOJIS.map((e, i) => (
             <button
@@ -227,7 +227,7 @@ export function Reactions({
               style={{ animationDelay: `${i * 30}ms` }}
             >
               {e}
-              <span className="pointer-events-none absolute -top-7 whitespace-nowrap rounded-md bg-black/90 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover/o:opacity-100">
+              <span className="pointer-events-none absolute -top-7 whitespace-nowrap rounded-md bg-black/90 px-1.5 py-0.5 text-[11px] text-white opacity-0 transition-opacity group-hover/o:opacity-100">
                 {LABELS[e]}
               </span>
             </button>
@@ -246,7 +246,7 @@ export function DateTile({ a, tone: t, big }: { a: Announcement; tone: keyof typ
   const [day, mon] = fmtAnnDate(a).split(" ");
   return (
     <div className={cn("flex shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/60 text-center shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]", big ? "w-16" : "w-12")}>
-      <span className={cn("bg-gradient-to-b py-0.5 font-mono text-[9px] font-bold tracking-widest text-black", ACCENT[t])}>{mon || "-"}</span>
+      <span className={cn("bg-gradient-to-b py-0.5 font-mono text-[11px] font-bold tracking-widest text-black", ACCENT[t])}>{mon || "-"}</span>
       <span className={cn("py-1 font-extrabold leading-none tabular", big ? "text-2xl" : "text-lg")}>{day || "-"}</span>
     </div>
   );
@@ -271,7 +271,7 @@ function Author({ a }: { a: Announcement }) {
         <Megaphone className="h-[18px] w-[18px]" />
       </span>
     );
-  return <img src="/icon-192.png" alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10" />;
+  return <img src="/logo.svg" alt="" className="h-10 w-10 shrink-0" />;
 }
 
 /** განცხადების ბარათი, პოსტის სტილში — გამოიყენება მთავარზე, სიახლეებსა და განცხადებების გვერდზე */
@@ -300,7 +300,7 @@ export function AnnouncementCard({ a, index = 0, compact, actions }: { a: Announ
                 </span>
               )}
               {isNew(a) && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-1.5 text-[10px] font-semibold text-orange-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-1.5 text-[11px] font-semibold text-orange-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-orange-400" /> ახალი
                 </span>
               )}

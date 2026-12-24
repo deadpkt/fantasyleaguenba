@@ -39,7 +39,8 @@ def build(league, size=40):
         p = league.player_map.get(pid) or league.player_map.get(str(pid))
         return {"name": p if isinstance(p, str) else f"Player {pid}", "pid": pid}
 
-    out = []
+    now = datetime.datetime.now(datetime.timezone.utc)
+    out, processed = [], set()
     for topic in data.get("topics", []):
         msgs = [m for m in topic.get("messages", []) if m.get("messageTypeId") in (*ADD, *DROP, *TRADE)]
         if not msgs:
@@ -48,6 +49,12 @@ def build(league, size=40):
         kinds = {m["messageTypeId"] for m in msgs}
         trade = next((TRADE[k] for k in (244, 224) if k in kinds), None)
         if trade:
+            # განხილვის ჩანაწერი აღარ გვჭირდება, თუ ტრეიდი დამუშავდა ან ვადა დიდი ხნის გასულია (ვეტო)
+            signature = tuple(sorted((int(m.get("from") or 0), int(m.get("to") or 0), int(m.get("targetId") or 0)) for m in msgs if m["messageTypeId"] in TRADE))
+            if trade == "trade":
+                processed.add(signature)
+            elif signature in processed or now - datetime.datetime.fromisoformat(date) > datetime.timedelta(hours=49):
+                continue
             sides = {}
             for m in msgs:
                 src, dst = int(m.get("from") or 0), int(m.get("to") or 0)

@@ -1,6 +1,6 @@
 // აპად დაყენებისთვის. API ყოველთვის ქსელიდან (ლაივი ძველი არ უნდა იყოს),
 // გვერდი ქსელიდან, ინტერნეტის გარეშე ბოლო შენახულიდან; ფაილები (js, css, სურათები) ქეშიდან.
-const CACHE = "wcf-v1";
+const CACHE = "wcf-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
