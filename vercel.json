@@ -29,6 +29,10 @@
     },
     "api/community.py": {
       "maxDuration": 30
+    },
+    "api/discord.py": {
+      "maxDuration": 60,
+      "includeFiles": "bot/**"
     }
   },
   "rewrites": [

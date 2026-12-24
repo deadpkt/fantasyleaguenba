@@ -1,0 +1,33 @@
+name: Discord bot
+
+on:
+  schedule:
+    - cron: "3/10 * * * *" # ყოველ 10 წუთში (GitHub ხანდახან აგვიანებს)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      MONSTER_POINTS: ${{ vars.MONSTER_POINTS }}
+      FAIL_LOUD: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: bot/requirements.txt
+      - run: pip install -q -r bot/requirements.txt
+      - run: python bot/bot.py
