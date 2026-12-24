@@ -53,14 +53,14 @@ def _tip(p, sp):
     return _utc(g.get("date"))
 
 
-def _week_games(p, days):
-    """კვირის განრიგი: {დღე: [მეტოქე, დაწყება]} მხოლოდ იმ დღეებისთვის, როცა თამაშობს."""
+def _week_games(p, days, chances):
+    """კვირის განრიგი: {დღე: [მეტოქე, დაწყება, შანსი რომ ითამაშებს]} მხოლოდ იმ დღეებისთვის, როცა თამაშობს."""
     out = {}
     sched = getattr(p, "schedule", {}) or {}
     for sp in days:
         g = sched.get(str(sp))
         if g:
-            out[str(sp)] = [g.get("team"), _utc(g.get("date"))]
+            out[str(sp)] = [g.get("team"), _utc(g.get("date")), chances.get(sp, 1)]
     return out
 
 
@@ -156,7 +156,8 @@ def build(league):
             "points": round(float(getattr(w, "points", 0) or 0), 1) if w else 0,
             "week_line": _line(w) if w else None,
             "per_game": pj.get("per_game", 0), "week_left": pj.get("week_left", 0), "week_games": pj.get("week_games", 0),
-            "games": _week_games(p, week_days),
+            "games": _week_games(p, week_days, pj.get("days", {})),
+            "outlook": pj.get("outlook"),
             "clock": clock.get(getattr(p, "proTeam", None)) if status == "live" else None,
             # ძველი ველი (თავსებადობისთვის)
             "played": status == "final",

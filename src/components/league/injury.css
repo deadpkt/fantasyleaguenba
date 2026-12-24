@@ -1,0 +1,8 @@
+.hurt-title { padding-bottom:6px; font-size:12px; font-weight:500; color:hsl(var(--muted-foreground)); }
+.hurt { display:flex; min-width:0; align-items:center; gap:12px; margin-inline:-8px; padding:9px 8px; border-radius:12px; transition:background .15s; }
+.hurt:hover { background:hsl(var(--foreground) / .05); }
+.hurt-tag { flex-shrink:0; padding:1px 6px; border-radius:5px; background:hsl(var(--foreground) / .14); font-size:11px; }
+.hurt-note { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin-top:3px; font-size:12px; line-height:1.45; color:hsl(var(--muted-foreground) / .8); }
+.hurt-chance { display:grid; flex:0 0 auto; justify-items:end; font-size:11px; color:hsl(var(--muted-foreground)); }
+.hurt-chance b { font-size:17px; line-height:1.2; }
+@media(max-width:560px) { .hurt-chance span { max-width:78px; text-align:right; line-height:1.25; } }

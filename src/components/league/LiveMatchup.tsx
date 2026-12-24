@@ -4,13 +4,14 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { LiveDay, LivePlayer, LiveTeam, StatLine } from "@/types";
 import { clean, fmt } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { injuryLabel } from "@/lib/injury";
+import { injuryLabel, outlookText } from "@/lib/injury";
 import { useFans } from "@/lib/logos";
 import { nbaSurface, nbaTint } from "@/lib/nba";
 import { useMyTeam } from "@/lib/myTeam";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 import { Face } from "@/components/league/PlayerTile";
 import { TeamCalendar } from "@/components/league/WeekSchedule";
+import InjuryPanel, { isHurt } from "@/components/league/InjuryPanel";
 import { pairsFromLive, pts, star } from "@/components/league/Scoreboard";
 import "./live.css";
 
@@ -24,7 +25,7 @@ const played = (p: LivePlayer, view: View) => (lineOf(p, view)?.MIN ?? 0) > 0;
 const STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TO"] as const;
 
 /** მოთამაშის სტატისტიკა ერთ ხაზად */
-function StatStrip({ s }: { s: StatLine }) {
+export function StatStrip({ s }: { s: StatLine }) {
   const cells: [string, string][] = [...STATS.map((k) => [k, String(s[k])] as [string, string]), ["FG", `${s.FGM}/${s.FGA}`], ["FT", `${s.FTM}/${s.FTA}`]];
   return <span className="lm-strip tabular">{cells.map(([k, v]) => <span key={k}><b>{v}</b><small>{k}</small></span>)}</span>;
 }
@@ -34,7 +35,9 @@ function PlayerRow({ p, view, muted }: { p: LivePlayer; view: View; muted?: bool
   const on = played(p, view);
   const live = view === "today" && p.status === "live";
   const status =
-    view === "week" ? (p.week_left > 0 ? `დარჩა ${p.week_left} თამაში` : "კვირა დაასრულა")
+    p.slot === "IR" ? "IR"
+    : view === "week" && p.outlook?.status && p.week_left === 0 ? outlookText(p.outlook)
+    : view === "week" ? (p.week_left > 0 ? `დარჩა ${p.week_left} თამაში` : "კვირა დაასრულა")
     : live ? <b className="text-loss">LIVE {p.clock ?? ""}</b>
     : p.status === "final" ? (on ? `დასრულდა, ${line!.MIN} წუთი` : "არ უთამაშია")
     : p.status === "upcoming" ? (p.tip ? `იწყება ${tbilisi(p.tip)}` : "დღეს თამაშობს")
@@ -73,7 +76,8 @@ function TeamPanel({ t, view }: { t: LiveTeam; view: View }) {
   const sort = (l: LivePlayer[]) => [...l].sort((a, b) => valueOf(b, view) - valueOf(a, view) || b.per_game - a.per_game);
   // კვირის ქულაში ისიც ითვლება, ვინც იმ დღეს სასტარტოში იდგა და ახლა სკამზეა
   const main = view === "today" ? sort(t.starters) : sort(roster(t).filter((p) => played(p, "week")));
-  const rest = view === "today" ? sort(t.bench) : sort(roster(t).filter((p) => !played(p, "week")));
+  // IR-ში მყოფები ცალკე, ქვემოთ ჩანან
+  const rest = (view === "today" ? sort(t.bench) : sort(roster(t).filter((p) => !played(p, "week")))).filter((p) => p.slot !== "IR");
   return (
     <div className="space-y-5">
       {view === "today" ? (
@@ -106,6 +110,7 @@ function TeamPanel({ t, view }: { t: LiveTeam; view: View }) {
           {more && rest.map((p) => <PlayerRow key={p.pid} p={p} view={view} muted />)}
         </div>
       )}
+      <InjuryPanel players={roster(t)} note />
     </div>
   );
 }
@@ -159,10 +164,12 @@ const LiveMatchup = forwardRef<HTMLDivElement, Props>(function LiveMatchup({ awa
   const win = Math.round(pair.away.win * 100);
   const diff = Math.abs(away.score - home.score);
   const left = (away.games_left ?? 0) + (home.games_left ?? 0);
+  const hurt = teams.map((t) => String(roster(t).filter(isHurt).length));
   const facts: [string, string, string][] = [
     ...(teams.some((t) => t.today) ? [["დღეს", pts(away.today), pts(home.today)] as [string, string, string]] : []),
     ...(pair.away.projected != null && pair.home.projected != null ? [["კვირის პროგნოზი", fmt(Math.round(pair.away.projected)), fmt(Math.round(pair.home.projected))] as [string, string, string]] : []),
     ["დარჩენილი თამაში", String(away.games_left ?? 0), String(home.games_left ?? 0)],
+    ["IR და ტრავმები", hurt[0], hurt[1]],
   ];
 
   return (

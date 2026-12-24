@@ -12,12 +12,17 @@ import { normalizeLive } from "@/lib/normalize";
 import { useMyTeam } from "@/lib/myTeam";
 import { WeekPlanner } from "@/components/league/WeekSchedule";
 import { LiveNow } from "@/components/league/LiveStrip";
+import PastDays from "@/components/league/PastDays";
+import { useSearchParams } from "react-router-dom";
 import LiveMatchup from "@/components/league/LiveMatchup";
 
 export default function Live() {
   const { state, reload } = useApi<LiveData>("/api/live", 30_000);
   const data = state.status === "ready" ? normalizeLive(state.data) : null;
   const myTid = useMyTeam();
+  // არჩეული დღე ბმულშია (?day=65), რომ გაზიარება შეიძლებოდეს
+  const [params, setParams] = useSearchParams();
+  const day = Number(params.get("day")) || null;
   const isMine = (m: { home: LiveTeam; away: LiveTeam }) => myTid != null && (m.home.tid === myTid || m.away.tid === myTid);
   const matchups = data ? [...data.matchups].sort((x, y) => Number(isMine(y)) - Number(isMine(x))) : [];
   const anyLive = !!data?.matchups.some((m) => [...m.home.starters, ...m.away.starters].some((p) => p.status === "live"));
@@ -70,7 +75,16 @@ export default function Live() {
         </div>
       )}
       {state.status === "error" && <p className="text-sm text-loss">ვერ ჩაიტვირთა: {state.message}</p>}
-      {data && (
+      {data && data.today > 1 && (
+        <div className="studio-tabs mb-5 flex gap-1" role="tablist" aria-label="დრო">
+          {([["ახლა", null], ["წინა დღეები", data.today - 1]] as const).map(([label, d]) => {
+            const on = (d === null) === (day === null);
+            return <button key={label} type="button" role="tab" aria-selected={on} onClick={() => { if (on) return; setFocus(null); setParams(d ? { day: String(d) } : {}, { replace: true }); }} className={cn("text-sm", !on && "text-muted-foreground hover:text-foreground")}>{label}</button>;
+          })}
+        </div>
+      )}
+      {data && day !== null && <PastDays sp={Math.min(Math.max(1, day), data.today - 1)} today={data.today} onChange={(d) => setParams({ day: String(d) }, { replace: true })} />}
+      {data && day === null && (
         <>
           {!data.drafted && (
             <p className="mb-4 rounded-lg border border-dashed border-white/15 p-3 text-sm text-muted-foreground">

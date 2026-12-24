@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { LiveData, LivePlayer, NbaGame } from "@/types";
 import { cn } from "@/lib/utils";
 import { clean } from "@/lib/format";
-import { isUnavailableNow } from "@/lib/injury";
+import { chanceOn } from "@/lib/injury";
 import { nbaCode, nbaLogo } from "@/lib/nba";
 import PlayerTile, { Face } from "@/components/league/PlayerTile";
 
@@ -77,7 +77,7 @@ export function TodayGames({ data }: { data: LiveData }) {
         ...byTime(today.filter((p) => p.status === "upcoming"), (p) => p.tip),
         ...(done.length ? [{ label: "მორჩა", list: done, value: true }] : []),
       ]
-    : next ? byTime(starters.filter((p) => p.games?.[String(next.sp)] && !isUnavailableNow(p.injury)), (p) => p.games![String(next.sp)][1]) : [];
+    : next ? byTime(starters.filter((p) => p.games?.[String(next.sp)] && chanceOn(p, next.sp)! >= 0.5), (p) => p.games![String(next.sp)][1]) : [];
   if (!rows.length) return null;
   const title = today.length ? "დღის თამაშები" : (data.days ?? [])[at + 1]?.sp === next!.sp ? "ხვალის თამაშები" : "შემდეგი თამაშები";
   const shown = all ? rows : rows.slice(0, 4);

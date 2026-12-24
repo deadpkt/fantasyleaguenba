@@ -535,6 +535,8 @@ input,select,textarea { border-radius:10px; }
 
 /* შემადგენლობების შედარება */
 .lineup-row { display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr); align-items:stretch; }
+.lineup-hurt { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 28px; margin-top:8px; padding:16px 16px 14px; border-top:1px solid hsl(var(--border)); }
+@media(max-width:639px) { .lineup-hurt { grid-template-columns:minmax(0,1fr); } }
 .lineup-slot { display:grid; place-items:center; font-size:11px; font-weight:600; color:hsl(var(--muted-foreground)); }
 .lineup-player { display:flex; min-width:0; align-items:center; gap:10px; padding:7px 14px; transition:background .15s; }
 .lineup-player.is-home { flex-direction:row-reverse; text-align:right; }

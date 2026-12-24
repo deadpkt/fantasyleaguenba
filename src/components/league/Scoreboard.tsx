@@ -6,6 +6,8 @@ import { useMyTeam } from "@/lib/myTeam";
 import { cn } from "@/lib/utils";
 import { useFan } from "@/lib/logos";
 import { nbaSurface, nbaTint } from "@/lib/nba";
+import InjuryPanel, { isHurt } from "@/components/league/InjuryPanel";
+import { injuryLabel } from "@/lib/injury";
 import { PlayerPhoto, TeamAvatar } from "@/components/league/team";
 
 export type Side = {
@@ -17,6 +19,8 @@ export type Side = {
   projected: number | null;
   left: number | null;
   starters: LivePlayer[];
+  /** IR-ში მყოფები და ტრავმირებულები */
+  hurt: LivePlayer[];
 };
 export type Pair = { away: Side; home: Side; live: number };
 
@@ -30,7 +34,7 @@ export const star = (s: Side): LivePlayer | undefined => [...s.starters].sort((a
 export function pairsFromLive(data: Pick<LiveData, "matchups">): Pair[] {
   return data.matchups.map(({ away, home }) => {
     const win = away.win ?? winProb(away, home);
-    const side = (t: typeof away, w: number): Side => ({ tid: t.tid, name: t.name, score: t.score, today: t.today, win: w, projected: t.projected, left: t.games_left ?? null, starters: t.starters });
+    const side = (t: typeof away, w: number): Side => ({ tid: t.tid, name: t.name, score: t.score, today: t.today, win: w, projected: t.projected, left: t.games_left ?? null, starters: t.starters, hurt: [...t.starters, ...t.bench].filter(isHurt) });
     const a = side(away, win);
     const h = side(home, 1 - win);
     return { away: a, home: h, live: onCourt(a) + onCourt(h) };
@@ -47,7 +51,7 @@ export function pairsFromLeague(data: LeagueData): Pair[] {
       const win = projectedWin(data, g.a, g.h) ?? 0.5;
       const side = (name: string, w: number): Side => {
         const p = proj(name);
-        return { tid: data.managers.find((m) => key(m.team) === key(name))?.tid, name, score: Math.round(p?.so_far ?? 0), today: 0, win: w, projected: p?.final ?? null, left: p?.games_left ?? null, starters: [] };
+        return { tid: data.managers.find((m) => key(m.team) === key(name))?.tid, name, score: Math.round(p?.so_far ?? 0), today: 0, win: w, projected: p?.final ?? null, left: p?.games_left ?? null, starters: [], hurt: [] };
       };
       return { away: side(g.a, win), home: side(g.h, 1 - win), live: 0 };
     });
@@ -137,7 +141,7 @@ export function MatchHero({ away, home }: { away: Side; home: Side }) {
         {half(away, home, 0)}
         {half(home, away, 1)}
       </div>
-      <div className="match-odds tabular" title="OUT და DTD მოთამაშეების დარჩენილი პროგნოზი გამორიცხულია">
+      <div className="match-odds tabular" title="ითვლება ქულა ახლა, დარჩენილი თამაშები, ტრავმები და დაბრუნების თარიღები">
         <b>{w}%</b>
         <span className="match-bar" aria-hidden>
           <span style={{ width: `${w}%`, background: nbaTint(codes[0]) }} />
@@ -167,7 +171,7 @@ function LineupPlayer({ p, ahead, right }: { p?: LivePlayer; ahead: boolean; rig
       <span className="min-w-0 flex-1">
         <span className="lineup-name">{short}</span>
         <span className="lineup-meta">
-          {p.status === "live" ? <b className="text-loss">LIVE{p.clock ? ` ${p.clock}` : ""}</b> : p.injury && !["ACTIVE", "NORMAL"].includes(p.injury) ? <b className="text-loss">{p.injury === "DAY_TO_DAY" ? "DTD" : p.injury.replace(/_/g, " ")}</b> : <span>{p.pro}</span>}
+          {p.status === "live" ? <b className="text-loss">LIVE{p.clock ? ` ${p.clock}` : ""}</b> : p.injury && !["ACTIVE", "NORMAL"].includes(p.injury) ? <b className="text-loss">{injuryLabel(p.injury)}{p.outlook?.chance ? ` ${Math.round(p.outlook.chance * 100)}%` : ""}</b> : <span>{p.pro}</span>}
           <span>{p.week_left > 0 ? `დარჩა ${p.week_left}` : "მორჩა"}</span>
         </span>
       </span>
@@ -191,6 +195,12 @@ export function LineupCompare({ away, home }: { away: Side; home: Side }) {
           <LineupPlayer p={h[i]} ahead={(h[i]?.points ?? 0) > (a[i]?.points ?? 0)} right />
         </div>
       ))}
+      {(away.hurt.length > 0 || home.hurt.length > 0) && (
+        <div className="lineup-hurt">
+          <InjuryPanel players={away.hurt} title={`${clean(away.name)}: IR და ტრავმები`} />
+          <InjuryPanel players={home.hurt} title={`${clean(home.name)}: IR და ტრავმები`} className="sm:col-start-2" />
+        </div>
+      )}
     </div>
   );
 }

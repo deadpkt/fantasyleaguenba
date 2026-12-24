@@ -41,6 +41,7 @@ const Trades = page(() => import("@/pages/Trades"));
 const TeamProfile = page(() => import("@/pages/TeamProfile"));
 const Player = page(() => import("@/pages/Player"));
 const Recap = page(() => import("@/pages/Recap"));
+const Podcast = page(() => import("@/pages/Podcast"));
 const RecapArchive = page(() => import("@/pages/RecapArchive"));
 const Trophies = page(() => import("@/pages/Trophies"));
 const Analytics = page(() => import("@/pages/Analytics"));
@@ -150,6 +151,7 @@ export default function App() {
               <Route path="/draft-grades" element={<DraftGrades />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/recap" element={<Recap />} />
+              <Route path="/podcast" element={<Podcast />} />
               <Route path="/archive" element={<RecapArchive />} />
               <Route path="/trophies" element={<Trophies />} />
               <Route path="*" element={<Navigate to="/" replace />} />
