@@ -27,6 +27,7 @@ import pickem as pick_api  # noqa: E402
 import community as com_api  # noqa: E402
 import player as player_api  # noqa: E402
 import day as day_api  # noqa: E402
+import discord as discord_api  # noqa: E402
 
 
 class Dev(SimpleHTTPRequestHandler):
@@ -61,6 +62,8 @@ class Dev(SimpleHTTPRequestHandler):
             return pick_api.handler.do_POST(self)
         if self.path.startswith("/api/community"):
             return com_api.handler.do_POST(self)
+        if self.path.startswith("/api/discord"):
+            return discord_api.handler.do_POST(self)
         self.send_error(404)
 
     # ann_api.handler-ის დამხმარე მეთოდი
