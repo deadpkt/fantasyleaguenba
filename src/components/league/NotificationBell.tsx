@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, Bell, CalendarCheck, CheckCheck, HeartPulse, Settings2, ShieldCheck, UserMinus, UserPlus, X } from "lucide-react";
 import type { LeagueData } from "@/types";
-import { GROUPS, lineupAlerts, useNotifications, type Note, type NoteKind, type Prefs } from "@/lib/notifications";
+import { GROUPS, useNotifications, type Note, type NoteKind, type Prefs } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 import { useMyTeam } from "@/lib/myTeam";
 import { Button } from "@/components/ui/button";
@@ -96,7 +96,7 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("all");
   const [settings, setSettings] = useState(false);
-  const { notes, me, isMine, isUnread, unread, markRead, markAll, prefs, setPrefs } = useNotifications(data, useMyTeam());
+  const { notes, me, isMine, isUnread, alerts, unread, markRead, markAll, prefs, setPrefs } = useNotifications(data, useMyTeam());
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -121,8 +121,6 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
   }, [open]);
 
   if (!data) return null;
-  const alerts = lineupAlerts(me);
-  const badge = unread + alerts.filter((a) => a.urgent).length;
   const tabs: [string, string, Note[]][] = [
     ["all", "ყველა", notes],
     ["new", "ახალი", notes.filter(isUnread)],
@@ -141,9 +139,9 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
 
   return (
     <div ref={box} className="relative">
-      <Button variant="outline" size="icon" className="relative h-9 w-9 rounded-xl bg-transparent" aria-label={`შეტყობინებები${badge ? `, ${badge} ახალი` : ""}`} aria-expanded={open} onClick={() => { setSettings(false); setOpen(!open); }}>
+      <Button variant="outline" size="icon" className="relative h-9 w-9 rounded-xl bg-transparent" aria-label={`შეტყობინებები${unread ? `, ${unread} ახალი` : ""}`} aria-expanded={open} onClick={() => { setSettings(false); setOpen(!open); }}>
         <Bell className="h-4 w-4" />
-        {badge > 0 && <span className="nt-badge tabular">{badge > 9 ? "9+" : badge}</span>}
+        {unread > 0 && <span className="nt-badge tabular">{unread > 9 ? "9+" : unread}</span>}
       </Button>
       {open &&
         createPortal(
@@ -169,7 +167,7 @@ export default function NotificationBell({ data }: { data?: LeagueData }) {
                     <section className="nt-alerts">
                       <h3>შენი შემადგენლობა ყურადღებას ითხოვს</h3>
                       {alerts.map((a) => (
-                        <Link key={a.pid} to={`/player/${a.pid}`} onClick={() => setOpen(false)}>
+                        <Link key={a.pid} to={`/player/${a.pid}`} onClick={() => { markRead(a.id); setOpen(false); }}>
                           <Face pid={a.pid} pro={a.pro} size={42} />
                           <span className="min-w-0 flex-1"><b className={a.urgent ? "text-loss" : "text-gold"}>{a.title}</b><span>{a.body}</span></span>
                         </Link>
