@@ -217,15 +217,15 @@ export default function Snow() {
     measure();
     addEventListener("resize", onResize);
     // სიის გახსნისას ან გვერდის შეცვლისას თოვლი ბარათებთან ერთად მოძრაობს
-    const watch = new ResizeObserver(paintAll);
+    const watch = "ResizeObserver" in window ? new ResizeObserver(paintAll) : null;
     const main = document.querySelector("main");
-    if (main) watch.observe(main);
+    if (main) watch?.observe(main);
     if (!still) raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       removeEventListener("resize", onResize);
-      watch.disconnect();
-      layer.replaceChildren();
+      watch?.disconnect();
+      layer.textContent = "";
     };
   }, []);
 

@@ -1,18 +1,21 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import ErrorBoundary from "@/components/layout/ErrorBoundary";
 import "./index.css";
 
 // ჩატვირთვა წარმატებულია: შემდეგი deploy-ისთვის გადატვირთვის ნიშანს ვასუფთავებთ
 try {
-  window.setTimeout(() => sessionStorage.removeItem("wcf-chunk-reload"), 10_000);
+  window.setTimeout(() => ["wcf-chunk-reload", "wcf-boot-reset"].forEach((k) => sessionStorage.removeItem(k)), 10_000);
 } catch {
   /* private mode */
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import legacy from "@vitejs/plugin-legacy";
 
 // Discord-ის preview-ს სრული მისამართი სჭირდება. Vercel build-ისას თავისი დომენი
 // VERCEL_PROJECT_PRODUCTION_URL-შია; საკუთარი დომენისთვის SITE_URL ცვლადი დააყენე.
@@ -15,7 +16,13 @@ function siteUrl(): Plugin {
 
 // ლოკალურად /api/* მიდის Python სერვერზე (npm run api), Vercel-ზე — api/*.py ფუნქციებზე.
 export default defineConfig({
-  plugins: [react(), siteUrl()],
+  plugins: [
+    react(),
+    siteUrl(),
+    // ძველი ტელეფონები და ბრაუზერები: მათთვის ცალკე ვერსია იწყობა, ახლები მას არ ტვირთავენ
+    legacy({ targets: ["chrome >= 61", "safari >= 11.1", "ios >= 11.3", "firefox >= 60", "samsung >= 8"] }),
+  ],
+  build: { cssTarget: ["chrome61", "safari11.1", "firefox60"] },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

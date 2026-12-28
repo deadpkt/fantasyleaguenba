@@ -24,10 +24,48 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="%SITE_URL%/og.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=Geist+Mono:wght@400;500&family=Noto+Sans+Georgian:wght@400..800&display=swap" />
+    <!-- media="print": თუ Google Fonts დაბლოკილია ან ნელია, გვერდი მას არ ელოდება -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=Geist+Mono:wght@400;500&family=Noto+Sans+Georgian:wght@400..800&display=swap" media="print" onload="this.media='all'" />
+    <style>
+      html { background: #111213; }
+      #boot { max-width: 340px; margin: 32vh auto 0; padding: 0 24px; color: #f2f2f2; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+      #boot button { margin-top: 18px; padding: 11px 22px; border: 0; border-radius: 99px; background: #ff6b1a; color: #111; font: inherit; font-weight: 600; }
+    </style>
+    <script>
+      // თუ საიტის ფაილი ვერ ჩაიტვირთა (ძველი ან დაზიანებული ქეში), ქეშს ერთხელ თვითონ ვასუფთავებთ.
+      // აქ მხოლოდ ძველი JavaScript იწერება: ეს ნაწილი ყველა ბრაუზერში უნდა მუშაობდეს.
+      (function () {
+        var KEY = "wcf-boot-reset";
+        function started() {
+          var root = document.getElementById("root");
+          return !root || (root.firstChild && !document.getElementById("boot"));
+        }
+        window.wcfReset = function () {
+          var jobs = [];
+          try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+          try { if (window.caches) jobs.push(caches.keys().then(function (l) { return Promise.all(l.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+          var go = function () { location.reload(); };
+          if (!window.Promise) return go();
+          Promise.all(jobs).then(go, go);
+          setTimeout(go, 3000);
+        };
+        window.addEventListener("error", function (e) {
+          var t = e.target;
+          if (!t || t.tagName !== "SCRIPT" || started()) return;
+          var tried = true;
+          try { tried = sessionStorage.getItem(KEY) === "1"; sessionStorage.setItem(KEY, "1"); } catch (x) {}
+          if (tried) document.getElementById("boot").style.display = "block";
+          else window.wcfReset();
+        }, true);
+        setTimeout(function () {
+          var b = document.getElementById("boot");
+          if (b) b.style.display = "block";
+        }, 12000);
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot" style="display: none">საიტი ვერ ჩაიტვირთა.<br />დააჭირე ღილაკს, და თუ არ უშველა, ბრაუზერი განაახლე.<br /><button type="button" onclick="wcfReset()">თავიდან ჩატვირთვა</button></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
