@@ -35,7 +35,16 @@
    GitHub → **Settings → Secrets and variables → Actions → New repository secret**: Name `DISCORD_BOT_TOKEN`, Secret ეს token.
 4. **General Information** → **Application ID** ჩასვი ამ ბმულში `APP_ID`-ის ადგილას, გახსენი და აირჩიე სერვერი:
    `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=562949953539072`
-5. GitHub → **Actions → Discord bot → Run workflow**. პირველივე გაშვება არხებსაც შეავსებს და ბრძანებებსაც ჩართავს.
+5. GitHub → **Actions → Discord bot → Run workflow**. მონიშნე „შეცდომა წითლად მაჩვენე“. პირველივე გაშვება
+   არხებსაც შეავსებს და ბრძანებებსაც ჩართავს.
+
+## გაშვება ყოველ 10 წუთში
+
+GitHub-ის საკუთარი განრიგი სინამდვილეში 3-8 საათში ერთხელ ეშვება, ამიტომ ბოტს cron-job.org უშვებს:
+
+- `POST https://api.github.com/repos/deadpkt/fantasyleaguenba/actions/workflows/discord-bot.yml/dispatches`, body `{"ref":"main"}`
+- Header `Authorization: Bearer ...`: GitHub-ის fine-grained token, მხოლოდ ამ რეპოზე, **Actions: Read and write**.
+  ვადის გასვლის მერე ახალი უნდა ჩაიწეროს. კოდში არ ჩაწერო.
 
 თუ რომელიმე არხში წერა მხოლოდ ადმინს შეუძლია, ბოტის როლს იქ მიეცი View Channel, Send Messages, Embed Links,
 Attach Files, Read Message History და Create Polls.
