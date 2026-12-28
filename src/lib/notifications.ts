@@ -24,8 +24,9 @@ export interface Note {
   teams?: string[];
 }
 
-const READ_KEY = "wcf-notes-seen";
-const OLD_READ_KEY = "wcf-notes-read";
+const READ_KEY = "wcf-notes-read-v3";
+/** ძველი ვერსიების გასაღებები სხვა ფორმატით ("wcf-notes-seen"-ში თარიღი იწერებოდა): აღარ გამოიყენო, მხოლოდ იშლება */
+const OLD_READ_KEYS = ["wcf-notes-read", "wcf-notes-seen"];
 const PREFS_KEY = "wcf-notes-prefs";
 const SNAP_KEY = "wcf-notes-snapshot";
 const LOCAL_KEY = "wcf-notes-local";
@@ -51,6 +52,25 @@ const write = (k: string, v: unknown) => {
 type Seen = Record<string, number>;
 const FORGET_MS = 2 * 864e5;
 
+/** ბრაუზერში შენახული შეიძლება ძველი ვერსიის დაწერილი იყოს: ფორმა ყოველთვის მოწმდება, თორემ საიტი აღარ იხსნება */
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const readSeen = (): Seen | null => {
+  const v = read<unknown>(READ_KEY, null);
+  return isObject(v) ? (v as Seen) : null;
+};
+const readLocal = (): Note[] => {
+  const v = read<unknown>(LOCAL_KEY, []);
+  return Array.isArray(v) ? v.filter((n) => isObject(n) && typeof n.id === "string" && typeof n.at === "string") : [];
+};
+const readSnap = (): Snapshot | null => {
+  const v = read<unknown>(SNAP_KEY, null);
+  return isObject(v) && isObject(v.injuries) && Array.isArray(v.weeks) ? (v as Snapshot) : null;
+};
+const readPrefs = (): Prefs => {
+  const v = read<unknown>(PREFS_KEY, null);
+  return isObject(v) ? { off: Array.isArray(v.off) ? v.off : [], mineOnly: v.mineOnly === true } : { off: [], mineOnly: false };
+};
+
 const names = (list: { name: string }[]) => list.map((p) => p.name).join(", ");
 
 type Snapshot = { injuries: Record<string, string>; weeks: number[] };
@@ -58,10 +78,11 @@ type Snapshot = { injuries: Record<string, string>; weeks: number[] };
 /** ტრავმები და კვირის შედეგები: წინა მდგომარეობასთან შედარება */
 function detectChanges(data: LeagueData): Note[] {
   const now = new Date().toISOString();
-  const first = read<Snapshot | null>(SNAP_KEY, null) == null;
-  const snap = read<Snapshot>(SNAP_KEY, { injuries: {}, weeks: [] });
+  const saved = readSnap();
+  const first = saved == null;
+  const snap = saved ?? { injuries: {}, weeks: [] };
   // ტრავმებს ახლა სერვერი გვაძლევს ზუსტი დროით
-  const local = read<Note[]>(LOCAL_KEY, []).filter((n) => n.kind !== "injury");
+  const local = readLocal().filter((n) => n.kind !== "injury");
   const fresh: Note[] = [];
 
   const injuries: Record<string, string> = {};
@@ -140,9 +161,9 @@ export function lineupAlerts(me?: Manager): Alert[] {
 }
 
 export function useNotifications(data?: LeagueData, myTid?: number | null) {
-  const [seen, setSeen] = useState<Seen | null>(() => read<Seen | null>(READ_KEY, null));
-  const [prefs, setPrefsState] = useState<Prefs>(() => ({ off: [], mineOnly: false, ...read<Partial<Prefs>>(PREFS_KEY, {}) }));
-  const [local, setLocal] = useState<Note[]>(() => read<Note[]>(LOCAL_KEY, []).filter((n) => n.kind !== "injury"));
+  const [seen, setSeen] = useState<Seen | null>(() => readSeen());
+  const [prefs, setPrefsState] = useState<Prefs>(readPrefs);
+  const [local, setLocal] = useState<Note[]>(() => readLocal().filter((n) => n.kind !== "injury"));
 
   useEffect(() => {
     if (data) setLocal(detectChanges(data));
@@ -211,19 +232,19 @@ export function useNotifications(data?: LeagueData, myTid?: number | null) {
 
   // ყოველთვის ბრაუზერში შენახულიდან ვიწყებთ, რომ სხვა ჩანართში წაკითხული არ დაიკარგოს
   const mark = (ids: string[]) => {
-    const next: Seen = { ...read<Seen>(READ_KEY, {}), ...Object.fromEntries(ids.map((id) => [id, 0])) };
+    const next: Seen = { ...readSeen(), ...Object.fromEntries(ids.map((id) => [id, 0])) };
     write(READ_KEY, next);
     setSeen(next);
   };
   useEffect(() => {
     if (!data || !all.length) return;
-    const saved = read<Seen | null>(READ_KEY, null);
+    const saved = readSeen();
     const next: Seen = {};
     if (!saved) {
       // პირველად შემოსულს ძველი ამბები ახლად არ ეჩვენება
       for (const n of all) next[n.id] = 0;
       try {
-        localStorage.removeItem(OLD_READ_KEY);
+        OLD_READ_KEYS.forEach((k) => localStorage.removeItem(k));
       } catch {
         /* private mode */
       }
@@ -238,7 +259,7 @@ export function useNotifications(data?: LeagueData, myTid?: number | null) {
     setSeen(next);
   }, [data, all, alerts]);
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => e.key === READ_KEY && setSeen(read<Seen | null>(READ_KEY, null));
+    const onStorage = (e: StorageEvent) => e.key === READ_KEY && setSeen(readSeen());
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);

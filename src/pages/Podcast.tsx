@@ -174,7 +174,8 @@ function build(data: LeagueData, week: number, w: WeekData): Seg[] {
 
 const store = (k: string): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(k) ?? "[]");
+    const v = JSON.parse(localStorage.getItem(k) ?? "[]");
+    return Array.isArray(v) ? v : [];
   } catch {
     return [];
   }
