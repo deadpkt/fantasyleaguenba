@@ -66,7 +66,8 @@ const MINE_KEY = "wcf-reacted";
 
 function readMine(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(MINE_KEY) || "[]"));
+    const v = JSON.parse(localStorage.getItem(MINE_KEY) || "[]");
+    return new Set(Array.isArray(v) ? v : []);
   } catch {
     return new Set();
   }

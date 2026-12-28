@@ -1,3 +1,4 @@
+import ErrorBoundary from "@/components/layout/ErrorBoundary";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -217,7 +218,7 @@ export default function SiteHeader({ league, season, data }: { league: string; s
             <SeasonPill season={season} />
           </span>
           <MyTeamPicker data={data} />
-          <NotificationBell data={data} />
+          <ErrorBoundary quiet><NotificationBell data={data} /></ErrorBoundary>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-white/10 bg-transparent lg:hidden" aria-label="მენიუ">
