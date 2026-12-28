@@ -11,7 +11,7 @@ type State =
 export function useLeague(): State {
   const [state, setState] = useState<State>({ status: "loading" });
 
-  const load = useCallback(async (silent = false) => {
+  const load = useCallback(async (silent = false, retry = true) => {
     try {
       const r = await fetch("/api/data", { headers: { accept: "application/json" }, cache: "no-store" });
       const body = await r.json();
@@ -22,7 +22,9 @@ export function useLeague(): State {
       const age = data.updated_at ? Date.now() - new Date(data.updated_at).getTime() : 0;
       if (!silent && age > 45_000) window.setTimeout(() => load(true), 6_000);
     } catch (e) {
-      if (!silent) setState({ status: "error", message: (e as Error).message });
+      // სუსტი ინტერნეტი ან ESPN-ის წამიერი შეფერხება: შეცდომამდე ერთხელ კიდევ ვცდით
+      if (!silent && retry) window.setTimeout(() => load(false, false), 2_500);
+      else if (!silent) setState((s) => (s.status === "ready" ? s : { status: "error", message: (e as Error).message }));
     }
   }, []);
 

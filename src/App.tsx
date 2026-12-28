@@ -161,8 +161,8 @@ export default function App() {
             </RouteErrorBoundary>
           </main>
           <Footer league={state.data.league} season={state.data.current.label} updatedAt={state.data.updated_at} />
-          {isHolidaySeason() && <Snow />}
-          <InstallBanner />
+          {isHolidaySeason() && <ErrorBoundary quiet><Snow /></ErrorBoundary>}
+          <ErrorBoundary quiet><InstallBanner /></ErrorBoundary>
           <BottomNav />
         </LeagueProvider>
       )}
