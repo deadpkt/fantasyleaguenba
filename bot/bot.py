@@ -14,6 +14,7 @@ Vercel: api/discord.py. ბოტი კითხულობს საიტი
   DRY_RUN            საქაღალდე: Discord-ში არაფერი იგზავნება, ყველაფერი აქ ინახება"""
 import datetime as dt
 import hashlib
+import itertools
 import json
 import os
 import sys
@@ -35,6 +36,7 @@ MONTHS = "იან თებ მარ აპრ მაი ივნ ივლ 
 CHANNELS = {"welcome": "welcome", "rules": "წესები", "general": "ზოგადი", "trash": "trash", "table": "ცხრილი",
             "results": "შედეგები", "trades": "ტრეიდები", "polls": "პროგნოზები"}
 TRADE_DAYS = 3  # ამაზე ძველი ტრეიდი აღარ იწერება
+HEALED_HOURS = 12  # ამდენ ხანს უნდა აღარ ეწეროს ტრავმა, რომ დავიჯეროთ: ESPN ხანდახან ნაწილს არ აბრუნებს
 NEUTRAL = 0x4A4E57
 
 
@@ -349,6 +351,76 @@ def trades(dc, lg):
         upsert(dc, "trades", key, pending, build, TRADE_DAYS + 4, "/trades")
 
 
+def injuries(dc, lg):
+    """ვინ გახდა OUT ან DTD: იწერება მხოლოდ სტატუსის შეცვლა, ESPN-ის ყოველდღიური ცნობა კი არა.
+    ვის რა სტატუსი ჰქონდა, ბოლო შეტყობინების ბმულში წერია: #inj~3134908O.4433255D.
+    პატარა ასოს მოსდევს საათი, როცა ტრავმა სიიდან გაქრა."""
+    import commands
+    ch = dc.channels.get("trades")
+    if not ch:
+        return
+    now = {p["pid"]: (p, norm(m["team"])) for m in lg.data["managers"] for p in m["roster"] if p.get("injury")}
+    hour = int(NOW.timestamp() // 3600)
+    letter = lambda p: p["injury"][0].upper()
+    pack = lambda st: "inj~" + ".".join(f"{pid}{v}" for pid, v in sorted(st.items()))
+    last = next((m for m in dc.mine(ch, 60) if "#inj~" in (((m.get("embeds") or [{}])[0]).get("url") or "")), None)
+
+    def post(embeds, state):
+        embeds[0]["url"] = f"{SITE}/#{pack(state)}"
+        dc.send(ch, {"embeds": embeds, "allowed_mentions": {"parse": []}})
+
+    if last is None:
+        # პირველად: ერთი საერთო სია, თორემ ყველა ძველი ტრავმა ცალ-ცალკე დაიწერებოდა
+        embed, _ = commands.injuries(lg=lg)
+        embed["description"] = "ახლა ასეა. აქედან დაიწერება, როცა ვინმე OUT ან DTD გახდება." if now else "ახლა ყველა ჯანმრთელია."
+        post([embed], {pid: letter(p) for pid, (p, _) in now.items()})
+        print("  trades: დაიწერა ტრავმების სია")
+        return
+
+    before = {}
+    for x in last["embeds"][0]["url"].split("#inj~", 1)[1].split("."):
+        pid = "".join(itertools.takewhile(str.isdigit, x))
+        if pid:
+            before[int(pid)] = x[len(pid):]
+    state = {}
+    for pid, v in before.items():
+        gone = hour if v[0].isupper() else int(v[1:])
+        if pid not in now and hour - gone < HEALED_HOURS:
+            state[pid] = f"{v[0].lower()}{gone}"
+    # ტრავმირებული, რომელიც ვიღაცამ ახლა აიყვანა, ახალი ამბავი არ არის
+    joined = {p["pid"] for a in lg.data.get("activity") or [] if dt.datetime.fromisoformat(a["date"]) > NOW - dt.timedelta(days=2)
+              for p in a.get("added") or []}
+    fresh = []
+    for pid, (p, team) in now.items():
+        old = before.get(pid, "")[:1].upper()
+        if old != letter(p) and not (not old and pid in joined):
+            fresh.append((p, team, old))
+        else:
+            state[pid] = letter(p)
+
+    fresh.sort(key=lambda x: (letter(x[0]) != "O", -(x[0].get("avg") or 0)))
+    was = {"O": "OUT", "D": "DTD", "I": "IR", "Q": "Q", "S": "SUSP"}
+    for i in range(0, len(fresh), 10):  # Discord ერთ შეტყობინებაში 10 ბარათს იღებს
+        embeds = []
+        for p, team, old in fresh[i:i + 10]:
+            state[p["pid"]] = letter(p)
+            badge, dtd = commands.injury_badge(p), letter(p) in "DQ"
+            note = f"\nადრე: {was.get(old, old)}" if old else ""
+            embeds.append({"title": f"{'🟡' if dtd else '🔴'} {p['name']}: {badge}", "color": 0xE0A526 if dtd else 0xB3202C,
+                           "description": f"**{team}** · {p['pro']}\n{commands.injury_text(p)}{note}",
+                           "thumbnail": {"url": f"https://a.espncdn.com/i/headshots/nba/players/full/{p['pid']}.png"}})
+        # დანარჩენი ჯერ ძველი სტატუსით რჩება: თუ შემდეგი ვერ გაიგზავნა, მომავალ გაშვებაზე დაიწერება
+        rest = {p["pid"]: before[p["pid"]] for p, _, old in fresh[i + 10:] if old}
+        post(embeds, {**state, **rest})
+        print(f"  trades: დაიწერა ტრავმა ({len(embeds)})")
+    if not fresh and state != before:
+        keep = ("title", "description", "color", "fields", "footer")
+        embeds = [{**{k: e[k] for k in keep if k in e}, **({"thumbnail": {"url": e["thumbnail"]["url"]}} if e.get("thumbnail") else {})}
+                  for e in last["embeds"]]
+        embeds[0]["url"] = f"{SITE}/#{pack(state)}"
+        dc.edit(ch, last["id"], {"embeds": embeds})
+
+
 def table(dc, lg):
     """ერთი შეტყობინება, რომელიც ყოველი კვირის მერე ახლდება."""
     if not lg.table or not lg.done:
@@ -439,7 +511,7 @@ def predictions(dc, lg):
 def welcome(dc, lg):
     about = [("rules", "ქულები, შემადგენლობა და პლეიოფი"), ("general", f"Monster Game: ყველა, ვინც {fmt(MONSTER)}+ ფენტეზი ქულა დააგროვა"),
              ("trash", "ყოველი კვირის სირცხვილის დაფა"), ("table", "ცხრილი, რომელიც თავისით ახლდება"),
-             ("results", "კვირის ანგარიშები და გმირები"), ("trades", "ყველა ტრეიდი, როგორც კი მოხდება"),
+             ("results", "კვირის ანგარიშები და გმირები"), ("trades", "ტრეიდები და ტრავმები: ვინ გახდა OUT ან DTD"),
              ("polls", "ხმა მიეცი, ვინ მოიგებს და ვინ იყო MVP")]
     lines = [f"<#{dc.channels[k]}> {text}" for k, text in about if dc.channels.get(k)]
     links = [("მთავარი", "/"), ("Live", "/live"), ("ცხრილი", "/standings"), ("სტატისტიკა", "/stats"), ("Podcast", "/podcast")]
@@ -464,7 +536,7 @@ def rules(dc, lg):
                                                   "description": "პირდაპირ ESPN-ის პარამეტრებიდან, ცვლილება აქაც აისახება."}, None), 4000)
 
 
-STEPS = (welcome, rules, monsters, trades, table, results, predictions)
+STEPS = (welcome, rules, monsters, trades, injuries, table, results, predictions)
 
 
 def run(dc, lg, steps=STEPS):

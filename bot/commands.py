@@ -176,8 +176,8 @@ def player(text):
             cards.player(p, head(pid), lg.logos.get(owner) if owner else None))
 
 
-def injuries(name=None):
-    lg = league()
+def injuries(name=None, lg=None):
+    lg = lg or league()
     teams = [manager(lg, name)] if name else lg.data["managers"]
     fields = []
     for m in teams:
