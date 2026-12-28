@@ -2,8 +2,13 @@ name: Discord bot
 
 on:
   schedule:
-    - cron: "3/10 * * * *" # ყოველ 10 წუთში (GitHub ხანდახან აგვიანებს)
-  workflow_dispatch:
+    - cron: "3/10 * * * *" # სარეზერვო: GitHub ამას სინამდვილეში 3-8 საათში ერთხელ უშვებს
+  workflow_dispatch: # ყოველ 10 წუთში აქედან უშვებს cron-job.org (bot/README.md)
+    inputs:
+      loud:
+        description: "შეცდომა წითლად მაჩვენე"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +26,7 @@ jobs:
       DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
       SITE_URL: ${{ vars.SITE_URL }}
       MONSTER_POINTS: ${{ vars.MONSTER_POINTS }}
-      FAIL_LOUD: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      FAIL_LOUD: ${{ inputs.loud && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
